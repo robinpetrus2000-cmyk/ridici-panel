@@ -408,6 +408,24 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
     const a = Math.abs(n);
     return a === 1 ? "den" : a >= 2 && a <= 4 ? "dny" : "dn\xED";
   };
+// Když se aplikace otevře v jiný den (nebo přejde půlnoc), načti ji znovu, ať odpočty sedí.
+function useDayRollover() {
+  useEffect(() => {
+    const check = () => {
+      document.visibilityState !== "hidden" && toISO(new Date()) !== TODAY && location.reload();
+    };
+    const t = setInterval(check, 6e4);
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("focus", check);
+    window.addEventListener("pageshow", check);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("focus", check);
+      window.removeEventListener("pageshow", check);
+    };
+  }, []);
+}
 function isoWeek(d) {
   const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())),
     day = t.getUTCDay() || 7;
@@ -2431,873 +2449,6 @@ function parseICS(text) {
     out.slice(0, 4e3)
   );
 }
-function syncArgs(x) {
-  return x.allDay
-    ? { title: x.title, date: x.d1, end: x.d2 }
-    : { title: x.title, date: toISO(new Date(x.s)), from: fmtHM(x.s), to: fmtHM(x.e) };
-}
-function createInput(x) {
-  const colorId = catOf(x.cat).g;
-  return x.allDay
-    ? {
-        summary: x.title,
-        startTime: x.d1 + "T00:00:00",
-        endTime: plusDay(x.d2) + "T00:00:00",
-        allDay: !0,
-        colorId,
-        description: "P\u0159id\xE1no z \u0158\xEDdic\xEDho panelu R.P.",
-      }
-    : {
-        summary: x.title,
-        startTime: isoLocal(x.s),
-        endTime: isoLocal(x.e),
-        colorId,
-        description: "P\u0159id\xE1no z \u0158\xEDdic\xEDho panelu R.P.",
-      };
-}
-function mcpErrText(e, write) {
-  const c = e && e.code;
-  return c === "needs_reauth"
-    ? "Google Kalend\xE1\u0159 je pot\u0159eba znovu p\u0159ipojit v claude.ai \u2192 Nastaven\xED \u2192 Konektory."
-    : c === "server_not_connected"
-      ? "Google Kalend\xE1\u0159 nen\xED p\u0159ipojen\xFD. P\u0159idej ho v claude.ai \u2192 Nastaven\xED \u2192 Konektory."
-      : c === "selection_required"
-        ? "M\xE1\u0161 p\u0159ipojen\xFDch v\xEDc Google Kalend\xE1\u0159\u016F. Vyber jeden ve v\xFDzv\u011B claude.ai."
-        : c === "approval_required" || c === "not_in_manifest"
-          ? "Str\xE1nka nem\xE1 tvoje povolen\xED pro Google Kalend\xE1\u0159."
-          : c === "blocked_by_policy"
-            ? "P\u0159\xEDstup ke Google Kalend\xE1\u0159i z t\xE9hle str\xE1nky je zak\xE1zan\xFD."
-            : c === "tool_error"
-              ? "Google Kalend\xE1\u0159 po\u017Eadavek odm\xEDtl."
-              : c === "signin"
-                ? "P\u0159ihlas se (vpravo naho\u0159e), aby se mohl na\u010D\xEDtat tv\u016Fj Google Kalend\xE1\u0159."
-                : c === "fetch"
-                  ? "Kalend\xE1\u0159 se nepoda\u0159ilo na\u010D\xEDst. Zkontroluj tajnou adresu iCal a p\u0159ipojen\xED k internetu."
-                  : write
-                    ? "Nev\xEDm jist\u011B, jestli se ud\xE1lost ulo\u017Eila. Zkontroluj Google Kalend\xE1\u0159, ne\u017E to zkus\xED\u0161 znovu."
-                    : "Google Kalend\xE1\u0159 te\u010F neodpov\u011Bd\u011Bl.";
-}
-function SyncButtons({ x, mcp, push, onPush }) {
-  const st = push[x.key];
-  return React.createElement(
-    "div",
-    { className: "flex flex-wrap items-center gap-2" },
-    React.createElement(
-      "a",
-      { className: "gcal", href: gcalUrl(syncArgs(x)), target: "_blank", rel: "noopener noreferrer" },
-      React.createElement(Icon, { name: "CalendarPlus", size: 13 }),
-      "Synchronizovat do Google Kalend\xE1\u0159e",
-    ),
-    mcp &&
-      (st === "ok"
-        ? React.createElement(
-            "span",
-            { className: "chip chip-ok" },
-            React.createElement(Icon, { name: "Check", size: 12 }),
-            "Ulo\u017Eeno v Google Kalend\xE1\u0159i",
-          )
-        : React.createElement(
-            "button",
-            { type: "button", className: "gcal", disabled: st === "busy", onClick: () => onPush(x) },
-            React.createElement(Icon, { name: st === "busy" ? "Loader2" : "Zap", size: 13 }),
-            st === "busy" ? "Ukl\xE1d\xE1m\u2026" : "Ulo\u017Eit rovnou (bez potvrzov\xE1n\xED)",
-          )),
-    st &&
-      st !== "ok" &&
-      st !== "busy" &&
-      React.createElement("span", { className: "text-xs", style: { color: "var(--danger)" } }, st),
-  );
-}
-function WeekTab({ cal, setCal, ics, setIcs, events, tests, mcp }) {
-  const [ws, setWs] = useState(mondayOf(TODAY)),
-    [hidden, setHidden] = usePersist("calHidden", []),
-    [f, setF] = useState({ title: "", cat: "skola", date: TODAY, mode: "allday", from: "", to: "" }),
-    [saved, setSaved] = useState(null),
-    [sel, setSel] = useState(null),
-    [push, setPush] = useState({}),
-    [g, setG] = useState({ status: "idle", items: [], at: null, code: null }),
-    [nonce, setNonce] = useState(0),
-    [icsMsg, setIcsMsg] = useState(""),
-    [icsText, setIcsText] = useState(""),
-    [icsUrl, setIcsUrl] = usePersist("icsUrl", ""),
-    days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(ws, i)), [ws]),
-    input = useMemo(
-      () => ({
-        startTime: ws + "T00:00:00",
-        endTime: addDays(ws, 7) + "T00:00:00",
-        pageSize: 250,
-        orderBy: "startTime",
-      }),
-      [ws],
-    ),
-    AUTHZ = [
-      "needs_reauth",
-      "server_not_connected",
-      "blocked_by_policy",
-      "approval_required",
-      "not_in_manifest",
-      "selection_required",
-      "not_granted",
-      "capability_disabled",
-      "capability_removed",
-    ],
-    handle = (ev) => {
-      if (ev.type === "data") {
-        const p = ev.result && ev.result.payload,
-          list = (p && p.events) || [];
-        setG({
-          status: "ok",
-          items: list.map(fromGoogle).filter(Boolean),
-          at: (ev.result.cache && ev.result.cache.storedAt) || Date.now(),
-          code: null,
-        });
-      } else {
-        const c = ev.error && ev.error.code;
-        setG((p) => ({ status: "error", code: c, items: AUTHZ.includes(c) ? [] : p.items, at: p.at }));
-      }
-    };
-  (useEffect(() => {
-    if (!mcp) return;
-    setG({ status: "loading", items: [], at: null, code: null });
-    let unsub = () => {};
-    try {
-      unsub = mcp.watchTool(GC, "list_events", input, handle, { refetchInterval: 3e5 });
-    } catch {
-      setG({ status: "error", items: [], at: null, code: "bad_request" });
-    }
-    return () => unsub();
-  }, [mcp, input, nonce]),
-    useEffect(() => {
-      if (mcp) return;
-      if (!/^https:\/\//.test(icsUrl) || !CFG.supabaseUrl) {
-        setG({ status: "idle", items: [], at: null, code: null });
-        return;
-      }
-      let stop = !1;
-      try {
-        const c = JSON.parse(localStorage.getItem(KEY + "icalCache") || "null");
-        c && c.url === icsUrl && setG({ status: "ok", items: c.items, at: c.at, code: null });
-      } catch {}
-      const load = async () => {
-        setG((p) => ({ ...p, status: p.items.length ? p.status : "loading" }));
-        try {
-          const tok = await Sync.token();
-          if (!tok) {
-            stop || setG((p) => ({ ...p, status: "error", code: "signin" }));
-            return;
-          }
-          const r = await fetch(CFG.supabaseUrl + "/functions/v1/ical?url=" + encodeURIComponent(icsUrl), {
-            headers: { Authorization: "Bearer " + tok, apikey: CFG.supabaseKey },
-          });
-          if (!r.ok) throw new Error("HTTP " + r.status);
-          const items = parseICS(await r.text()).map((x) => ({ ...x, key: "g" + x.key, src: "google" }));
-          if (stop) return;
-          const at = Date.now();
-          setG({ status: "ok", items, at, code: null });
-          try {
-            localStorage.setItem(KEY + "icalCache", JSON.stringify({ url: icsUrl, at, items }));
-          } catch {}
-        } catch {
-          stop || setG((p) => ({ ...p, status: "error", code: "fetch" }));
-        }
-      };
-      load();
-      const t = setInterval(load, 6e5),
-        vis = () => {
-          document.visibilityState === "visible" && load();
-        };
-      document.addEventListener("visibilitychange", vis);
-      const off = Sync.onStatus((st) => {
-        st.status === "ok" && load();
-      });
-      return () => {
-        ((stop = !0), clearInterval(t), document.removeEventListener("visibilitychange", vis), off());
-      };
-    }, [mcp, icsUrl, nonce]));
-  const approve = () => {
-      (setG((p) => ({ ...p, status: "loading" })),
-        mcp
-          .callTool(GC, "list_events", input)
-          .then((r) => handle({ type: "data", result: r }))
-          .catch((e) => handle({ type: "error", error: e })));
-    },
-    onPush = (x) => {
-      (setPush((p) => ({ ...p, [x.key]: "busy" })),
-        mcp
-          .callTool(GC, "create_event", createInput(x))
-          .then(() => {
-            (setPush((p) => ({ ...p, [x.key]: "ok" })), mcp.invalidate(GC, "list_events").catch(() => {}));
-          })
-          .catch((e) => setPush((p) => ({ ...p, [x.key]: mcpErrText(e, !0) }))));
-    },
-    all = useMemo(() => {
-      const keys = new Set(g.items.map(itemKey)),
-        loc = [
-          ...cal.map(fromLocal),
-          ...events.map(fromMilestone),
-          ...tests.filter((t) => !t.done).map(fromTest),
-          ...ics,
-        ]
-          .filter(Boolean)
-          .filter((x) => !keys.has(itemKey(x)));
-      return [...g.items, ...loc].filter((x) => !hidden.includes(x.cat));
-    }, [g.items, cal, events, tests, ics, hidden]),
-    we = days[6],
-    allDay = useMemo(() => {
-      const list = all
-          .filter((x) => x.allDay && x.d2 >= ws && x.d1 <= we)
-          .map((x) => ({ x, si: Math.max(0, daysBetween(ws, x.d1)), ei: Math.min(6, daysBetween(ws, x.d2)) }))
-          .sort((a, b) => a.si - b.si || b.ei - b.si - (a.ei - a.si)),
-        lanes = [];
-      return (
-        list.forEach((it) => {
-          let l = lanes.findIndex((end) => end < it.si);
-          (l < 0 ? ((l = lanes.length), lanes.push(it.ei)) : (lanes[l] = it.ei), (it.lane = l));
-        }),
-        { list, lanes: lanes.length }
-      );
-    }, [all, ws, we]),
-    segsFor = (iso) => {
-      const d0 = parse(iso).getTime(),
-        d1 = d0 + 864e5,
-        lo = CAL_START * 60,
-        hi = CAL_END * 60,
-        segs = all
-          .filter((x) => !x.allDay && x.s < d1 && x.e > d0)
-          .map((x) => ({
-            x,
-            a: Math.max(lo, (Math.max(x.s, d0) - d0) / 6e4),
-            b: Math.min(hi, (Math.min(x.e, d1) - d0) / 6e4),
-          }))
-          .filter((s) => s.b > s.a)
-          .sort((p, q) => p.a - q.a || q.b - p.b);
-      let cluster = [],
-        end = -1;
-      const flush = () => {
-        const cols = [];
-        (cluster.forEach((s) => {
-          let c = cols.findIndex((e) => e <= s.a);
-          (c < 0 ? ((c = cols.length), cols.push(s.b)) : (cols[c] = s.b), (s.col = c));
-        }),
-          cluster.forEach((s) => {
-            s.n = cols.length;
-          }));
-      };
-      return (
-        segs.forEach((s) => {
-          (cluster.length && s.a >= end && (flush(), (cluster = []), (end = -1)),
-            cluster.push(s),
-            (end = Math.max(end, s.b)));
-        }),
-        cluster.length && flush(),
-        segs
-      );
-    },
-    save = (e) => {
-      if ((e.preventDefault(), !f.title.trim() || !f.date)) return;
-      const timed = f.mode === "time" && f.from;
-      let to = f.to;
-      if (timed && !to) {
-        const [h, m] = f.from.split(":").map(Number);
-        to = pad(Math.min(23, h + 1)) + ":" + pad(m);
-      }
-      const c = {
-        id: uid(),
-        title: f.title.trim(),
-        cat: f.cat,
-        date: f.date,
-        allDay: !timed,
-        from: timed ? f.from : "",
-        to: timed ? to : "",
-      };
-      (setCal([...cal, c]),
-        setSaved(fromLocal(c)),
-        setSel(null),
-        setWs(mondayOf(c.date)),
-        setF({ ...f, title: "", from: "", to: "" }));
-    },
-    importText = (text) => {
-      try {
-        const items = parseICS(text);
-        if (!items.length) {
-          setIcsMsg(
-            "V souboru nejsou \u017E\xE1dn\xE9 ud\xE1losti v rozmez\xED 60 dn\xED zp\u011Bt a\u017E rok dop\u0159edu.",
-          );
-          return;
-        }
-        (setIcs(items), setIcsMsg(`Na\u010Dteno ${items.length} ud\xE1lost\xED.`));
-      } catch {
-        setIcsMsg(
-          "Soubor se nepoda\u0159ilo p\u0159e\u010D\xEDst. Je to .ics export z Google Kalend\xE1\u0159e?",
-        );
-      }
-    },
-    weekLabel = `${parse(ws).getDate()}. ${parse(ws).getMonth() + 1}. \u2013 ${parse(we).getDate()}. ${parse(we).getMonth() + 1}. ${parse(we).getFullYear()}`,
-    now = new Date(),
-    nowMin = now.getHours() * 60 + now.getMinutes(),
-    gStatus =
-      mcp === void 0
-        ? { cls: "", txt: "P\u0159ipojuji Google Kalend\xE1\u0159\u2026" }
-        : mcp === null
-          ? g.status === "ok"
-            ? { cls: "chip-ok", txt: "Google Kalend\xE1\u0159 \xB7 na\u010Dteno " + fmtHM(g.at) }
-            : g.status === "error"
-              ? { cls: "chip-hi", txt: "Google Kalend\xE1\u0159 \xB7 chyba" }
-              : g.status === "loading"
-                ? { cls: "", txt: "Na\u010D\xEDt\xE1m Google Kalend\xE1\u0159\u2026" }
-                : { cls: "", txt: "Google Kalend\xE1\u0159 nepropojen\xFD" }
-          : g.status === "ok"
-            ? { cls: "chip-ok", txt: "Google Kalend\xE1\u0159 \xB7 na\u010Dteno " + fmtHM(g.at) }
-            : g.status === "error"
-              ? { cls: "chip-hi", txt: "Google Kalend\xE1\u0159 \xB7 chyba" }
-              : { cls: "", txt: "Na\u010D\xEDt\xE1m Google Kalend\xE1\u0159\u2026" },
-    srcLabel = {
-      google: "Google Kalend\xE1\u0159",
-      local: "P\u0159id\xE1no tady",
-      milestone: "\u010Casov\xE1 osa",
-      test: "\u0160koln\xED test",
-      ics: "Import .ics",
-    };
-  return React.createElement(
-    "div",
-    { className: "flex flex-col gap-6" },
-    React.createElement(
-      SectionHead,
-      { icon: "CalendarRange", title: "T\xFDdenn\xED kalend\xE1\u0159" },
-      React.createElement(
-        "span",
-        { className: "chip " + gStatus.cls },
-        React.createElement(Icon, { name: "RefreshCw", size: 12 }),
-        gStatus.txt,
-      ),
-    ),
-    g.status === "error" &&
-      React.createElement(
-        "div",
-        {
-          className: "card p-3 flex flex-wrap items-center gap-3 text-sm",
-          style: { borderColor: "var(--danger)" },
-        },
-        React.createElement(Icon, { name: "AlertTriangle", size: 16, className: "text-danger" }),
-        React.createElement("span", { className: "flex-1 min-w-0" }, mcpErrText({ code: g.code })),
-        ["approval_required", "not_in_manifest"].includes(g.code) &&
-          React.createElement("button", { className: "btn", onClick: approve }, "Povolit a na\u010D\xEDst"),
-        !AUTHZ.includes(g.code) &&
-          React.createElement(
-            "button",
-            { className: "btn", onClick: () => setNonce((n) => n + 1) },
-            React.createElement(Icon, { name: "RefreshCw", size: 14 }),
-            "Zkusit znovu",
-          ),
-      ),
-    React.createElement(
-      "div",
-      { className: "flex flex-wrap gap-2" },
-      CAL_CATS.map((c) => {
-        const off = hidden.includes(c.id);
-        return React.createElement(
-          "button",
-          {
-            key: c.id,
-            type: "button",
-            className: "chip",
-            style: { padding: "5px 10px", opacity: off ? 0.45 : 1 },
-            "aria-pressed": !off,
-            onClick: () => setHidden(off ? hidden.filter((x) => x !== c.id) : [...hidden, c.id]),
-            title: off ? "Zobrazit" : "Skr\xFDt",
-          },
-          React.createElement("span", { className: "dot", style: { background: c.color } }),
-          c.label,
-        );
-      }),
-    ),
-    sel &&
-      React.createElement(
-        "div",
-        { className: "card p-4 flex flex-col gap-3", style: { borderColor: catOf(sel.cat).color } },
-        React.createElement(
-          "div",
-          { className: "flex items-start justify-between gap-3" },
-          React.createElement(
-            "div",
-            { className: "min-w-0" },
-            React.createElement(
-              "div",
-              { className: "flex items-center gap-2 label" },
-              React.createElement("span", { className: "dot", style: { background: catOf(sel.cat).color } }),
-              catOf(sel.cat).label,
-              " \xB7 ",
-              srcLabel[sel.src],
-            ),
-            React.createElement(
-              "div",
-              { className: "font-display font-semibold text-lg break-words" },
-              sel.title,
-            ),
-            React.createElement(
-              "div",
-              { className: "text-sm text-muted tnum" },
-              sel.allDay
-                ? sel.d1 === sel.d2
-                  ? fmtDate(sel.d1) + " \xB7 cel\xFD den"
-                  : fmtDate(sel.d1) + " \u2013 " + fmtDate(sel.d2)
-                : fmtDate(toISO(new Date(sel.s))) + " \xB7 " + fmtHM(sel.s) + "\u2013" + fmtHM(sel.e),
-            ),
-          ),
-          React.createElement(
-            "button",
-            { className: "icon-btn", onClick: () => setSel(null), "aria-label": "Zav\u0159\xEDt detail" },
-            React.createElement(Icon, { name: "X", size: 16 }),
-          ),
-        ),
-        React.createElement(
-          "div",
-          { className: "flex flex-wrap items-center gap-2" },
-          sel.src === "google"
-            ? sel.link &&
-                React.createElement(
-                  "a",
-                  { className: "gcal", href: sel.link, target: "_blank", rel: "noopener noreferrer" },
-                  React.createElement(Icon, { name: "ExternalLink", size: 13 }),
-                  "Otev\u0159\xEDt v Google Kalend\xE1\u0159i",
-                )
-            : React.createElement(SyncButtons, { x: sel, mcp, push, onPush }),
-          sel.src === "local" &&
-            React.createElement(
-              "button",
-              {
-                className: "btn",
-                onClick: () => {
-                  const r = sel.raw;
-                  (setCal((p) => p.filter((c) => c.id !== sel.id)),
-                    setSel(null),
-                    toast("Hotovo: " + sel.title, () => setCal((p) => [...p, r])));
-                },
-              },
-              React.createElement(Icon, { name: "Check", size: 14 }),
-              "Hotovo",
-            ),
-        ),
-      ),
-    React.createElement(
-      "div",
-      { className: "card overflow-hidden" },
-      React.createElement(
-        "div",
-        { className: "flex flex-wrap items-center justify-between gap-2 p-3 border-b border-line" },
-        React.createElement(
-          "div",
-          { className: "font-display font-semibold tnum" },
-          weekLabel,
-          " ",
-          React.createElement("span", { className: "label ml-1" }, "t\xFDden ", isoWeek(parse(ws))),
-        ),
-        React.createElement(
-          "div",
-          { className: "flex gap-1" },
-          React.createElement(
-            "button",
-            {
-              className: "icon-btn",
-              onClick: () => setWs(addDays(ws, -7)),
-              "aria-label": "P\u0159edchoz\xED t\xFDden",
-            },
-            React.createElement(Icon, { name: "ChevronLeft", size: 18 }),
-          ),
-          React.createElement(
-            "button",
-            { className: "btn", style: { padding: "5px 10px" }, onClick: () => setWs(mondayOf(TODAY)) },
-            "Dnes",
-          ),
-          React.createElement(
-            "button",
-            {
-              className: "icon-btn",
-              onClick: () => setWs(addDays(ws, 7)),
-              "aria-label": "Dal\u0161\xED t\xFDden",
-            },
-            React.createElement(Icon, { name: "ChevronRight", size: 18 }),
-          ),
-        ),
-      ),
-      React.createElement(
-        "div",
-        { className: "cal-scroll" },
-        React.createElement(
-          "div",
-          { className: "cal-inner" },
-          React.createElement(
-            "div",
-            { className: "cal-cols border-b border-line" },
-            React.createElement("div", null),
-            days.map((d) => {
-              const td = d === TODAY,
-                dt = parse(d);
-              return React.createElement(
-                "div",
-                { key: d, className: "py-2 text-center border-l border-line" },
-                React.createElement(
-                  "div",
-                  { className: "label", style: td ? { color: "var(--accent)" } : null },
-                  dt.toLocaleDateString("cs-CZ", { weekday: "short" }),
-                ),
-                React.createElement(
-                  "div",
-                  {
-                    className:
-                      "font-display font-semibold text-lg tnum inline-grid place-items-center w-8 h-8 rounded-full " +
-                      (td ? "bg-accent" : ""),
-                    style: td ? { color: "#1a1205" } : null,
-                  },
-                  dt.getDate(),
-                ),
-              );
-            }),
-          ),
-          React.createElement(
-            "div",
-            {
-              className: "cal-cols border-b border-line py-1",
-              style: { gridAutoRows: "22px", rowGap: 2, minHeight: 28 },
-            },
-            React.createElement(
-              "div",
-              {
-                className: "label self-center text-right pr-2",
-                style: { gridColumn: 1, gridRow: `1 / span ${Math.max(1, allDay.lanes)}`, fontSize: 10 },
-              },
-              "cel\xFD den",
-            ),
-            allDay.list.map(({ x, si, ei, lane }) =>
-              React.createElement(
-                "button",
-                {
-                  key: x.key,
-                  type: "button",
-                  className: "cal-ad",
-                  style: { ...catStyle(x.cat), gridColumn: `${si + 2} / ${ei + 3}`, gridRow: lane + 1 },
-                  onClick: () => setSel(x),
-                  title: x.title,
-                },
-                x.d1 < ws && "\u25C2 ",
-                x.title,
-              ),
-            ),
-          ),
-          React.createElement(
-            "div",
-            { className: "cal-cols", style: { height: (CAL_END - CAL_START) * HOUR_PX } },
-            React.createElement(
-              "div",
-              { className: "relative" },
-              Array.from({ length: CAL_END - CAL_START }, (_, i) =>
-                React.createElement(
-                  "div",
-                  {
-                    key: i,
-                    className: "absolute right-2 font-mono text-muted tnum",
-                    style: { top: i * HOUR_PX - 7, fontSize: 10.5 },
-                  },
-                  i ? pad(CAL_START + i) + ":00" : "",
-                ),
-              ),
-            ),
-            days.map((d) =>
-              React.createElement(
-                "div",
-                {
-                  key: d,
-                  className: "cal-daycol",
-                  style: d === TODAY ? { background: "rgba(255,178,46,.04)" } : null,
-                },
-                segsFor(d).map(({ x, a, b, col, n }) =>
-                  React.createElement(
-                    "button",
-                    {
-                      key: x.key + d,
-                      type: "button",
-                      className: "cal-ev",
-                      onClick: () => setSel(x),
-                      title: `${x.title} \xB7 ${fmtHM(x.s)}\u2013${fmtHM(x.e)}`,
-                      style: {
-                        ...catStyle(x.cat),
-                        top: (a - CAL_START * 60) * MPX,
-                        height: Math.max((b - a) * MPX - 1, 18),
-                        left: `calc(${(col / n) * 100}% + 1px)`,
-                        width: `calc(${100 / n}% - 2px)`,
-                      },
-                    },
-                    React.createElement("div", { className: "font-semibold truncate" }, x.title),
-                    b - a >= 40 &&
-                      React.createElement(
-                        "div",
-                        { className: "opacity-85 tnum" },
-                        fmtHM(x.s),
-                        "\u2013",
-                        fmtHM(x.e),
-                      ),
-                  ),
-                ),
-                d === TODAY &&
-                  nowMin >= CAL_START * 60 &&
-                  React.createElement("div", {
-                    className: "cal-now",
-                    style: { top: (nowMin - CAL_START * 60) * MPX },
-                  }),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ),
-    React.createElement(
-      "div",
-      { className: "grid gap-6 lg:grid-cols-2 items-start" },
-      React.createElement(
-        "form",
-        { onSubmit: save, className: "card p-4 flex flex-col gap-3" },
-        React.createElement("div", { className: "label" }, "Nov\xE1 ud\xE1lost"),
-        React.createElement(
-          "label",
-          { className: "flex flex-col gap-1" },
-          React.createElement("span", { className: "label" }, "N\xE1zev ud\xE1losti"),
-          React.createElement("input", {
-            id: "cal-title",
-            className: "field",
-            placeholder: "nap\u0159. Sch\u016Fzka s klientem",
-            value: f.title,
-            onChange: (e) => setF({ ...f, title: e.target.value }),
-          }),
-        ),
-        React.createElement(
-          "div",
-          { className: "grid grid-cols-2 gap-3" },
-          React.createElement(
-            "label",
-            { className: "flex flex-col gap-1 min-w-0" },
-            React.createElement(
-              "span",
-              { className: "label flex items-center gap-1.5" },
-              React.createElement("span", { className: "dot", style: { background: catOf(f.cat).color } }),
-              "Kategorie",
-            ),
-            React.createElement(
-              "select",
-              {
-                id: "cal-cat",
-                className: "field",
-                value: f.cat,
-                onChange: (e) => setF({ ...f, cat: e.target.value }),
-                style: { borderLeft: `4px solid ${catOf(f.cat).color}` },
-              },
-              CAL_CATS.map((c) => React.createElement("option", { key: c.id, value: c.id }, c.label)),
-            ),
-          ),
-          React.createElement(
-            "label",
-            { className: "flex flex-col gap-1 min-w-0" },
-            React.createElement("span", { className: "label" }, "Datum"),
-            React.createElement("input", {
-              id: "cal-date",
-              type: "date",
-              className: "field",
-              value: f.date,
-              onChange: (e) => setF({ ...f, date: e.target.value }),
-            }),
-          ),
-        ),
-        React.createElement(Seg, {
-          value: f.mode,
-          onChange: (v) => setF({ ...f, mode: v }),
-          options: [
-            { id: "allday", label: "Celodenn\xED ud\xE1lost" },
-            { id: "time", label: "P\u0159esn\xFD \u010Das" },
-          ],
-        }),
-        f.mode === "time" &&
-          React.createElement(
-            "div",
-            { className: "grid grid-cols-2 gap-3" },
-            React.createElement(
-              "label",
-              { className: "flex flex-col gap-1" },
-              React.createElement("span", { className: "label" }, "Od"),
-              React.createElement("input", {
-                id: "cal-from",
-                type: "time",
-                step: "900",
-                className: "field tnum",
-                value: f.from,
-                onChange: (e) => setF({ ...f, from: e.target.value }),
-              }),
-            ),
-            React.createElement(
-              "label",
-              { className: "flex flex-col gap-1" },
-              React.createElement("span", { className: "label" }, "Do"),
-              React.createElement("input", {
-                id: "cal-to",
-                type: "time",
-                step: "900",
-                className: "field tnum",
-                value: f.to,
-                onChange: (e) => setF({ ...f, to: e.target.value }),
-              }),
-            ),
-          ),
-        React.createElement(
-          "p",
-          { className: "text-xs text-muted" },
-          "Bez vypln\u011Bn\xE9ho \u010Dasu se ud\xE1lost ulo\u017E\xED jako celodenn\xED do horn\xED li\u0161ty. S \u010Dasem se vykresl\xED jako blok v hodinov\xE9m rozvrhu.",
-        ),
-        React.createElement(
-          "button",
-          { className: "btn btn-primary justify-center", type: "submit" },
-          React.createElement(Icon, { name: "Plus", size: 15 }),
-          "Ulo\u017Eit ud\xE1lost",
-        ),
-        saved &&
-          React.createElement(
-            "div",
-            {
-              className: "rounded-lg p-3 flex flex-col gap-2",
-              style: { background: "var(--panel2)", border: "1px solid var(--line)" },
-            },
-            React.createElement(
-              "div",
-              { className: "text-sm" },
-              React.createElement(Icon, { name: "CheckCircle2", size: 14, className: "inline text-ok mr-1" }),
-              "Ulo\u017Eeno: ",
-              React.createElement("b", null, saved.title),
-            ),
-            React.createElement(SyncButtons, { x: saved, mcp, push, onPush }),
-          ),
-      ),
-      React.createElement(
-        "div",
-        { className: "card p-4 flex flex-col gap-4" },
-        React.createElement("div", { className: "label" }, "Import z Google Kalend\xE1\u0159e"),
-        React.createElement(
-          "div",
-          { className: "text-sm flex flex-col gap-1" },
-          React.createElement(
-            "div",
-            { className: "font-medium flex items-center gap-2" },
-            React.createElement(Icon, { name: "Zap", size: 15, className: "text-muted" }),
-            "\u017Div\xE9 napojen\xED",
-          ),
-          React.createElement(
-            "p",
-            { className: "text-muted" },
-            mcp
-              ? "Ud\xE1losti z tv\xE9ho Google Kalend\xE1\u0159e se na\u010D\xEDtaj\xED samy pro zobrazen\xFD t\xFDden a obnovuj\xED se ka\u017Ed\xFDch 5 minut. Barvy se berou z Google Kalend\xE1\u0159e; u ud\xE1lost\xED bez barvy podle n\xE1zvu."
-              : "Vlo\u017E n\xED\u017Ee tajnou adresu iCal. Po p\u0159ihl\xE1\u0161en\xED se kalend\xE1\u0159 na\u010D\xEDt\xE1 automaticky p\u0159i otev\u0159en\xED aplikace a ka\u017Ed\xFDch 10 minut, na v\u0161ech za\u0159\xEDzen\xEDch.",
-          ),
-        ),
-        React.createElement(
-          "div",
-          { className: "flex flex-col gap-2 text-sm" },
-          React.createElement(
-            "div",
-            { className: "font-medium flex items-center gap-2" },
-            React.createElement(Icon, { name: "FileUp", size: 15, className: "text-muted" }),
-            "Soubor .ics",
-          ),
-          React.createElement("input", {
-            id: "ics-file",
-            type: "file",
-            accept: ".ics,text/calendar",
-            className: "field",
-            onChange: (e) => {
-              const file = e.target.files && e.target.files[0];
-              (file && file.text().then(importText), (e.target.value = ""));
-            },
-          }),
-          React.createElement("textarea", {
-            id: "ics-text",
-            className: "field font-mono",
-            rows: "3",
-            placeholder: "\u2026nebo sem vlo\u017E obsah .ics (BEGIN:VCALENDAR\u2026)",
-            value: icsText,
-            onChange: (e) => setIcsText(e.target.value),
-          }),
-          React.createElement(
-            "button",
-            {
-              className: "btn self-start",
-              type: "button",
-              disabled: !icsText.trim(),
-              onClick: () => importText(icsText),
-            },
-            "Na\u010D\xEDst vlo\u017Een\xFD text",
-          ),
-        ),
-        React.createElement(
-          "div",
-          { className: "flex flex-col gap-2 text-sm" },
-          React.createElement(
-            "div",
-            { className: "font-medium flex items-center gap-2" },
-            React.createElement(Icon, { name: "Link", size: 15, className: "text-muted" }),
-            "Tajn\xE1 adresa ve form\xE1tu iCal",
-          ),
-          React.createElement(
-            "div",
-            { className: "flex gap-2" },
-            React.createElement("input", {
-              id: "ics-url",
-              className: "field",
-              placeholder: "https://calendar.google.com/calendar/ical/\u2026/basic.ics",
-              value: icsUrl,
-              onChange: (e) => setIcsUrl(e.target.value),
-            }),
-            /^https:\/\//.test(icsUrl)
-              ? React.createElement(
-                  "a",
-                  { className: "btn", href: icsUrl, target: "_blank", rel: "noopener noreferrer" },
-                  React.createElement(Icon, { name: "Download", size: 14 }),
-                  "St\xE1hnout",
-                )
-              : React.createElement(
-                  "span",
-                  { className: "btn", style: { opacity: 0.45 } },
-                  React.createElement(Icon, { name: "Download", size: 14 }),
-                  "St\xE1hnout",
-                ),
-          ),
-          React.createElement(
-            "p",
-            { className: "text-xs text-muted" },
-            "Najde\u0161 ji v Google Kalend\xE1\u0159i na webu: Nastaven\xED \u2192 tv\u016Fj kalend\xE1\u0159 \u2192 Integrovat kalend\xE1\u0159 \u2192 Tajn\xE1 adresa ve form\xE1tu iCal. Adresu nikomu neukazuj.",
-          ),
-        ),
-        (icsMsg || ics.length > 0) &&
-          React.createElement(
-            "div",
-            { className: "flex flex-wrap items-center justify-between gap-2 text-sm" },
-            React.createElement(
-              "span",
-              { className: "text-muted" },
-              icsMsg || `V kalend\xE1\u0159i je ${ics.length} importovan\xFDch ud\xE1lost\xED.`,
-            ),
-            ics.length > 0 &&
-              React.createElement(
-                "button",
-                {
-                  className: "btn",
-                  type: "button",
-                  onClick: () => {
-                    (setIcs([]), setIcsMsg("Import smaz\xE1n."));
-                  },
-                },
-                React.createElement(Icon, { name: "Trash2", size: 14 }),
-                "Smazat import",
-              ),
-          ),
-      ),
-    ),
-  );
-}
 function Modal({ title, onClose, children }) {
   return (
     useEffect(() => {
@@ -3916,8 +3067,12 @@ function ReminderSection({ reminders, setReminders, ns, setNs }) {
                 "button",
                 {
                   className: "icon-btn danger",
-                  onClick: () => setReminders((p) => p.filter((x) => x.id !== r.id)),
+                  onClick: () => {
+                    setReminders((p) => p.filter((x) => x.id !== r.id));
+                    toast("Smaz\xE1no: " + r.title, () => setReminders((p) => [...p, r]));
+                  },
                   "aria-label": "Smazat " + r.title,
+                  title: "Smazat",
                 },
                 React.createElement(Icon, { name: "Trash2", size: 14 }),
               ),
@@ -4040,13 +3195,20 @@ function ReminderSection({ reminders, setReminders, ns, setNs }) {
     ),
   );
 }
-function PeopleSection({ people, setPeople }) {
-  const [f, setF] = useState({ name: "", kind: "narozeniny", date: "" });
-  let cal = [];
-  try {
-    const c = JSON.parse(localStorage.getItem(KEY + "icalCache") || "null");
-    c && c.items && (cal = c.items);
-  } catch {}
+function PeopleSection({ people, setPeople, cal = [], ns, setNs }) {
+  const [f, setF] = useState({ name: "", kind: "narozeniny", date: "" }),
+    S = { ...DEFAULT_NS, ...ns },
+    hiddenCal = S.bdayHide || [],
+    delOwn = (id) => {
+      const p0 = people.find((x) => x.id === id);
+      if (!p0) return;
+      setPeople((q) => q.filter((x) => x.id !== id));
+      toast("Smaz\xE1no: " + p0.name, () => setPeople((q) => [...q, p0]));
+    },
+    hideCal = (title) => {
+      setNs({ ...S, bdayHide: [...hiddenCal, norm(title)] });
+      toast("Skryto: " + title, () => setNs((cur) => ({ ...cur, bdayHide: (cur.bdayHide || []).filter((t) => t !== norm(title)) })));
+    };
   const add = (e) => {
       (e.preventDefault(),
         !(!f.name.trim() || !f.date) &&
@@ -4067,7 +3229,8 @@ function PeopleSection({ people, setPeople }) {
     .sort((a, b) => a.d1.localeCompare(b.d1))
     .forEach((x) => {
       const t = norm(x.title);
-      [...seen].some((n) => t.includes(n)) ||
+      hiddenCal.includes(t) ||
+        [...seen].some((n) => t.includes(n)) ||
         (seen.add(t),
         list.push({
           key: "c" + x.key,
@@ -4159,7 +3322,7 @@ function PeopleSection({ people, setPeople }) {
             "Nic v dohledu. ",
             cal.length
               ? ""
-              : "Narozeniny z Google Kalend\xE1\u0159e se uk\xE1\u017Eou, a\u017E se v z\xE1lo\u017Ece T\xFDden na\u010Dte kalend\xE1\u0159.",
+              : "Narozeniny z Google Kalend\xE1\u0159e se uk\xE1\u017Eou, a\u017E dole vypln\xED\u0161 adresu kalend\xE1\u0159e.",
           )
         : React.createElement(
             "ul",
@@ -4195,10 +3358,43 @@ function PeopleSection({ people, setPeople }) {
                   relDays(d),
                 ),
                 !x.own && React.createElement("span", { className: "chip" }, "z kalend\xE1\u0159e"),
+                React.createElement(
+                  "button",
+                  {
+                    type: "button",
+                    className: "icon-btn danger",
+                    onClick: () => (x.own ? delOwn(x.key) : hideCal(x.name)),
+                    "aria-label": (x.own ? "Smazat " : "Skr\xFDt ") + x.name,
+                    title: x.own ? "Smazat" : "Skr\xFDt",
+                  },
+                  React.createElement(Icon, { name: x.own ? "Trash2" : "EyeOff", size: 14 }),
+                ),
               );
             }),
           ),
     ),
+    hiddenCal.length > 0 &&
+      React.createElement(
+        "details",
+        null,
+        React.createElement("summary", { className: "cursor-pointer label" }, "Skryt\xE9 z kalend\xE1\u0159e (", hiddenCal.length, ")"),
+        React.createElement(
+          "ul",
+          { className: "flex flex-col mt-2" },
+          hiddenCal.map((t) =>
+            React.createElement(
+              "li",
+              { key: t, className: "flex items-center gap-3 py-1.5 text-sm" },
+              React.createElement("span", { className: "flex-1 min-w-0 break-words" }, t),
+              React.createElement(
+                "button",
+                { type: "button", className: "chip", onClick: () => setNs({ ...S, bdayHide: hiddenCal.filter((x) => x !== t) }) },
+                "Zobrazit",
+              ),
+            ),
+          ),
+        ),
+      ),
     people.length > 0 &&
       React.createElement(
         "details",
@@ -4230,7 +3426,7 @@ function PeopleSection({ people, setPeople }) {
                 "button",
                 {
                   className: "icon-btn danger",
-                  onClick: () => setPeople((q) => q.filter((x) => x.id !== p.id)),
+                  onClick: () => delOwn(p.id),
                   "aria-label": "Smazat " + p.name,
                 },
                 React.createElement(Icon, { name: "Trash2", size: 14 }),
@@ -4476,7 +3672,10 @@ function WatchSection({ watchers, setWatchers }) {
                   "button",
                   {
                     className: "icon-btn danger",
-                    onClick: () => setWatchers((p) => p.filter((x) => x.id !== w.id)),
+                    onClick: () => {
+                      setWatchers((p) => p.filter((x) => x.id !== w.id));
+                      toast("Smaz\xE1no: " + (w.name || "hl\xEDdac\xED pes"), () => setWatchers((p) => [...p, w]));
+                    },
                     "aria-label": "Smazat hl\xEDdac\xEDho psa",
                   },
                   React.createElement(Icon, { name: "Trash2", size: 14 }),
@@ -4588,321 +3787,117 @@ function TimezoneCard({ ns, setNs }) {
   );
 }
 
-// ---------- zdraví (jen Robin) ----------
-const H_GOAL = 3000,
-  H_GLASS = 250,
-  H_TRIGGERS = [
-    { id: "low_water", label: "Málo vody" },
-    { id: "stress", label: "Stres" },
-    { id: "stiff_neck", label: "Ztuhlý krk" },
-    { id: "no_caffeine", label: "Bez kofeinu" },
-  ],
-  H_SLEEP = ["Hrozně", "Špatně", "Ujde to", "Dobře", "Výborně"],
-  H_INT = ["Mírná", "Střední", "Silná"],
-  H_EMPTY = { water: 0, creatine: !1, sleep: null, headaches: [] },
-  litres = (ml) =>
-    (ml / 1000).toLocaleString("cs-CZ", { minimumFractionDigits: ml % 1000 === 0 ? 0 : 2, maximumFractionDigits: 2 }),
-  hhmm = (iso) => new Date(iso).toLocaleTimeString("cs-CZ", { hour: "numeric", minute: "2-digit" }),
-  trigLabel = (id) => (H_TRIGGERS.find((t) => t.id === id) || { label: id }).label;
-function useToday() {
-  const [d, setD] = useState(() => toISO(new Date()));
-  useEffect(() => {
-    const f = () => setD(toISO(new Date()));
-    const t = setInterval(f, 6e4);
-    document.addEventListener("visibilitychange", f);
-    return () => {
-      clearInterval(t);
-      document.removeEventListener("visibilitychange", f);
-    };
-  }, []);
-  return d;
+// Google Kalendář (tajná iCal adresa) – načítá se přes edge funkci `ical`.
+// Dřív to dělala záložka Týden; teď to slouží pro narozeniny z kalendáře a nastavení adresy.
+function readIcalCache(url) {
+  try {
+    const c = JSON.parse(localStorage.getItem(KEY + "icalCache") || "null");
+    return c && c.url === url ? c : null;
+  } catch {
+    return null;
+  }
 }
-function HealthTab() {
-  const [health, setHealth] = usePersist("health", {}),
-    today = useToday(),
-    day = { ...H_EMPTY, ...(health[today] || {}) },
-    [open, setOpen] = useState(!1),
-    [int, setInt] = useState(2),
-    [trig, setTrig] = useState([]),
-    save = (patch) =>
-      setHealth((h) => {
-        const cutoff = addDays(today, -400),
-          next = {};
-        for (const k in h) k >= cutoff && (next[k] = h[k]);
-        next[today] = { ...H_EMPTY, ...(h[today] || {}), ...patch };
-        return next;
-      }),
-    water = (ml) => save({ water: Math.max(0, day.water + ml) }),
-    closePain = () => {
-      setOpen(!1);
-      setTrig([]);
-      setInt(2);
-    },
-    logPain = () => {
-      save({ headaches: [...day.headaches, { at: new Date().toISOString(), intensity: int, triggers: trig }] });
-      toast("Bolest zaznamenána");
-      closePain();
-    },
-    delPain = (at) => save({ headaches: day.headaches.filter((h) => h.at !== at) }),
-    days = useMemo(
-      () =>
-        Array.from({ length: 14 }, (_, i) => {
-          const iso = addDays(today, -i);
-          return { iso, ...H_EMPTY, ...(health[iso] || {}) };
-        }),
-      [health, today],
-    ),
-    week = days.slice(0, 7),
-    painDays = week.filter((d) => d.headaches.length),
-    lowWaterPain = painDays.filter((d) => d.water < 2000).length,
-    finding = !painDays.length
-      ? "Posledních 7 dní bez bolesti hlavy."
-      : `Za 7 dní ${painDays.length} ${painDays.length === 1 ? "den" : painDays.length < 5 ? "dny" : "dní"} s bolestí` +
-        (lowWaterPain ? `, z toho ${lowWaterPain}× při méně než 2 l vody.` : "."),
-    slept = week.filter((d) => d.sleep),
-    sleepAvg = slept.length ? slept.reduce((a, d) => a + d.sleep, 0) / slept.length : null,
-    creaN = week.filter((d) => d.creatine).length,
-    glasses = Math.round(H_GOAL / H_GLASS),
-    full = Math.floor(day.water / H_GLASS),
-    left = H_GOAL - day.water,
-    pains = [...day.headaches].sort((a, b) => a.at.localeCompare(b.at));
+function useIcal(icsUrl) {
+  const [g, setG] = useState(() => {
+    const c = readIcalCache(icsUrl);
+    return c ? { status: "ok", items: c.items, at: c.at } : { status: "idle", items: [], at: null };
+  });
+  const [nonce, setNonce] = useState(0);
+  useEffect(() => {
+    if (!/^https:\/\//.test(icsUrl || "") || !CFG.supabaseUrl) {
+      setG({ status: "idle", items: [], at: null });
+      return;
+    }
+    let stop = false;
+    const c = readIcalCache(icsUrl);
+    c && setG({ status: "ok", items: c.items, at: c.at });
+    const load = async () => {
+      setG((p) => ({ ...p, status: p.items.length ? p.status : "loading" }));
+      try {
+        const tok = await Sync.token();
+        if (!tok) {
+          stop || setG((p) => ({ ...p, status: "signin" }));
+          return;
+        }
+        const r = await fetch(CFG.supabaseUrl + "/functions/v1/ical?url=" + encodeURIComponent(icsUrl), {
+          headers: { Authorization: "Bearer " + tok, apikey: CFG.supabaseKey },
+        });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const items = parseICS(await r.text()).map((x) => ({ ...x, key: "g" + x.key, src: "google" }));
+        if (stop) return;
+        const at = Date.now();
+        setG({ status: "ok", items, at });
+        try {
+          localStorage.setItem(KEY + "icalCache", JSON.stringify({ url: icsUrl, at, items }));
+        } catch {}
+      } catch {
+        stop || setG((p) => ({ ...p, status: "error" }));
+      }
+    };
+    const t = setTimeout(load, 400);
+    return () => {
+      stop = true;
+      clearTimeout(t);
+    };
+  }, [icsUrl, nonce]);
+  return { ...g, reload: () => setNonce((n) => n + 1) };
+}
+function CalendarCard({ icsUrl, setIcsUrl, g }) {
+  const [draft, setDraft] = useState(icsUrl || "");
+  useEffect(() => setDraft(icsUrl || ""), [icsUrl]);
+  const dirty = draft.trim() !== (icsUrl || ""),
+    stat =
+      g.status === "loading"
+        ? "Načítám…"
+        : g.status === "error"
+          ? "Kalendář se nepodařilo načíst."
+          : g.status === "signin"
+            ? "Přihlas se, aby šel kalendář načíst."
+            : g.status === "ok"
+              ? `Načteno ${g.items.length} událostí${g.at ? " · " + new Date(g.at).toLocaleTimeString("cs-CZ", { hour: "numeric", minute: "2-digit" }) : ""}`
+              : "Kalendář není připojený.";
   return (
-    <div className="flex flex-col gap-[14px]">
-      <div className="mb-2">
-        <h2 className="font-display text-xl font-semibold">Zdraví</h2>
-        <p className="text-muted mt-1">{finding}</p>
-      </div>
-
-      <div className="grid gap-[14px] lg:grid-cols-3">
-        {/* Voda */}
-        <section className="card p-5 lg:col-span-2 flex flex-col gap-5" aria-labelledby="h-water">
-          <div className="flex items-baseline justify-between gap-4">
-            <h3 id="h-water" className="font-semibold">
-              Voda
-            </h3>
-            <span className="text-sm text-muted">cíl {litres(H_GOAL)} l</span>
-          </div>
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <div className="tnum leading-none">
-                <span className="text-[44px] font-semibold tracking-tight">{litres(day.water)}</span>
-                <span className="text-xl text-muted ml-1.5">l</span>
-              </div>
-              <div className={"text-sm mt-2 " + (left <= 0 ? "text-ok" : "text-muted")}>
-                {left <= 0 ? "Denní cíl splněný" : `Zbývá ${litres(left)} l`}
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <button type="button" className="btn btn-primary" onClick={() => water(250)}>
-                +250 ml
-              </button>
-              <button type="button" className="btn" onClick={() => water(500)}>
-                +500 ml
-              </button>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => water(-250)}
-                disabled={!day.water}
-                aria-label="Odebrat 250 ml"
-              >
-                −
-              </button>
-            </div>
-          </div>
-          <div
-            className="h-glasses"
-            role="meter"
-            aria-label="Vypitá voda"
-            aria-valuemin={0}
-            aria-valuemax={H_GOAL}
-            aria-valuenow={day.water}
-            aria-valuetext={`${litres(day.water)} litru z ${litres(H_GOAL)}`}
-          >
-            {Array.from({ length: Math.max(glasses, full) }, (_, i) => (
-              <span key={i} className={i < full ? "on" : ""} />
-            ))}
-          </div>
-          <div className="text-xs text-muted -mt-2">Jeden dílek je sklenice 250 ml</div>
-        </section>
-
-        {/* Kreatin + spánek */}
-        <section className="card p-5 flex flex-col gap-6" aria-label="Kreatin a spánek">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <h3 className="font-semibold">Kreatin</h3>
-              <p className="text-sm text-muted">{day.creatine ? "Dnes vzatý" : "Dnes ještě ne"}</p>
-            </div>
-            <Toggle id="h-crea" on={day.creatine} onChange={(v) => save({ creatine: v })} label="Kreatin vzatý" />
-          </div>
-          <div>
-            <div className="flex items-baseline justify-between gap-3 mb-3">
-              <h3 className="font-semibold">Spánek</h3>
-              <span className="text-sm text-muted">{day.sleep ? H_SLEEP[day.sleep - 1] : "–"}</span>
-            </div>
-            <div className="h-scale" role="radiogroup" aria-label="Jak ses vyspal">
-              {H_SLEEP.map((l, i) => (
-                <button
-                  key={l}
-                  type="button"
-                  role="radio"
-                  aria-checked={day.sleep === i + 1}
-                  aria-label={l}
-                  className={day.sleep && i < day.sleep ? "on" : ""}
-                  onClick={() => save({ sleep: day.sleep === i + 1 ? null : i + 1 })}
-                >
-                  {i + 1}
-                </button>
-              ))}
-            </div>
-          </div>
-          <dl className="mt-auto grid grid-cols-2 gap-[14px] pt-4 border-t border-line text-sm">
-            <div>
-              <dt className="text-muted">Spánek za 7 dní</dt>
-              <dd className="text-lg font-semibold tnum mt-0.5">
-                {sleepAvg == null ? "–" : sleepAvg.toLocaleString("cs-CZ", { maximumFractionDigits: 1 }) + " /5"}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted">Kreatin za 7 dní</dt>
-              <dd className="text-lg font-semibold tnum mt-0.5">{creaN} ze 7</dd>
-            </div>
-          </dl>
-        </section>
-      </div>
-
-      {/* Bolest hlavy */}
-      <section className="card p-5 flex flex-col gap-4" aria-labelledby="h-pain">
-        <div className="flex items-baseline justify-between gap-4">
-          <h3 id="h-pain" className="font-semibold">
-            Bolest hlavy
-          </h3>
-          <span className="text-sm text-muted">
-            {pains.length ? `Dnes ${pains.length}×` : "Dnes zatím ne"}
-          </span>
-        </div>
-        {!open ? (
-          <button type="button" className="h-pain-btn" onClick={() => setOpen(!0)}>
-            Zaznamenat bolest
-          </button>
-        ) : (
-          <div className="h-pain-form flex flex-col gap-4">
-            <div>
-              <div className="label mb-2">Jak silná</div>
-              <Seg value={int} onChange={setInt} options={H_INT.map((l, i) => ({ id: i + 1, label: l }))} />
-            </div>
-            <div>
-              <div className="label mb-2">Co tomu mohlo předcházet</div>
-              <div className="flex flex-wrap gap-2">
-                {H_TRIGGERS.map((t) => {
-                  const on = trig.includes(t.id);
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      aria-pressed={on}
-                      className={"chip " + (on ? "chip-solid" : "")}
-                      style={{ padding: "8px 14px", fontSize: 14 }}
-                      onClick={() => setTrig(on ? trig.filter((x) => x !== t.id) : [...trig, t.id])}
-                    >
-                      {t.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <button type="button" className="btn btn-primary" onClick={logPain}>
-                Uložit bolest v {hhmm(new Date().toISOString())}
-              </button>
-              <button type="button" className="btn" onClick={closePain}>
-                Zrušit
-              </button>
-            </div>
-          </div>
-        )}
-        {pains.length > 0 && (
-          <ul className="flex flex-col">
-            {pains.map((h) => (
-              <li key={h.at} className="flex items-center gap-4 py-2.5 border-t border-line">
-                <span className="w-12 tnum font-semibold">{hhmm(h.at)}</span>
-                <span className="flex-1 min-w-0 text-muted">
-                  <span className="text-danger">{H_INT[h.intensity - 1]}</span>
-                  {h.triggers.length > 0 && ", " + h.triggers.map(trigLabel).join(", ").toLowerCase()}
-                </span>
-                <button type="button" className="icon-btn danger" onClick={() => delPain(h.at)} aria-label="Smazat záznam">
-                  <Icon name="Trash2" size={15} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {/* Historie */}
-      <section className="card p-5" aria-labelledby="h-hist">
-        <div className="flex items-baseline justify-between gap-4 mb-3">
-          <h3 id="h-hist" className="font-semibold">
-            Posledních 14 dní
-          </h3>
-          <span className="text-sm text-muted hidden sm:inline">bolest vedle vody, spánku a kreatinu</span>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="h-table">
-            <thead>
-              <tr>
-                <th>Den</th>
-                <th className="num">Voda</th>
-                <th className="num">Spánek</th>
-                <th className="num">Kreatin</th>
-                <th className="no-sm">Bolest</th>
-              </tr>
-            </thead>
-            <tbody>
-              {days.map((d) => {
-                const empty = !d.water && !d.creatine && !d.sleep && !d.headaches.length,
-                  painText = d.headaches
-                    .map(
-                      (h) =>
-                        H_INT[h.intensity - 1].toLowerCase() +
-                        (h.triggers.length ? " (" + h.triggers.map(trigLabel).join(", ").toLowerCase() + ")" : ""),
-                    )
-                    .join("; ");
-                return (
-                  <React.Fragment key={d.iso}>
-                  <tr className={(d.headaches.length ? "pain" : "") + (painText ? " has-sub" : "")}>
-                    <td className="whitespace-nowrap">
-                      {d.iso === today
-                        ? "Dnes"
-                        : parse(d.iso).toLocaleDateString("cs-CZ", { weekday: "short", day: "numeric", month: "numeric" })}
-                    </td>
-                    <td className="num">
-                      <span className="h-mini" aria-hidden="true">
-                        <span style={{ width: Math.min(100, (d.water / H_GOAL) * 100) + "%" }} />
-                      </span>
-                      <span className="h-val">{empty ? "–" : litres(d.water) + " l"}</span>
-                    </td>
-                    <td className="num">{d.sleep ? d.sleep + "/5" : "–"}</td>
-                    <td className="num">{d.creatine ? "ano" : empty ? "–" : "ne"}</td>
-                    <td className="no-sm">{painText || <span className="text-muted">–</span>}</td>
-                  </tr>
-                  {painText && (
-                    <tr className="h-sub only-sm">
-                      <td colSpan={4}>Bolest: {painText}</td>
-                    </tr>
-                  )}
-                  </React.Fragment>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
+    <section className="card p-4 flex flex-col gap-3">
+      <h3 className="font-display font-semibold flex items-center gap-2">
+        <span className="text-muted">
+          <Icon name="CalendarDays" size={16} />
+        </span>
+        Google Kalendář
+      </h3>
+      <p className="text-sm text-muted">
+        Z kalendáře se berou narozeniny a upozornění na události (nastavení výš v Připomínkách).
+      </p>
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setIcsUrl(draft.trim());
+          dirty || g.reload();
+        }}
+      >
+        <input
+          id="ics-url"
+          className="field"
+          placeholder="https://calendar.google.com/calendar/ical/…/basic.ics"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          autoComplete="off"
+          spellCheck={false}
+        />
+        <button className={"btn " + (dirty ? "btn-primary" : "")} type="submit">
+          {dirty ? "Uložit" : "Obnovit"}
+        </button>
+      </form>
+      <div className="text-xs text-muted" style={g.status === "error" ? { color: "var(--danger)" } : null}>{stat}</div>
+      <p className="text-xs text-muted">
+        Adresu najdeš v Google Kalendáři na webu: Nastavení → tvůj kalendář → Integrovat kalendář → Tajná adresa
+        ve formátu iCal. Nikomu ji neukazuj.
+      </p>
+    </section>
   );
 }
-
 function NotifTab(p) {
+  const g = useIcal(p.icsUrl);
   return React.createElement(
     "div",
     { className: "flex flex-col gap-6" },
@@ -4917,36 +3912,40 @@ function NotifTab(p) {
         ns: p.ns,
         setNs: p.setNs,
       }),
-      React.createElement(PeopleSection, { people: p.people, setPeople: p.setPeople }),
+      React.createElement(PeopleSection, {
+        people: p.people,
+        setPeople: p.setPeople,
+        cal: g.items,
+        ns: p.ns,
+        setNs: p.setNs,
+      }),
     ),
     React.createElement(WatchSection, { watchers: p.watchers, setWatchers: p.setWatchers }),
     React.createElement(TimezoneCard, { ns: p.ns, setNs: p.setNs }),
+    React.createElement(CalendarCard, { icsUrl: p.icsUrl, setIcsUrl: p.setIcsUrl, g }),
   );
 }
 const TABS = [
-  { id: "week", label: "T\xFDden", icon: "CalendarRange" },
   { id: "plan", label: "\u010Casov\xE1 osa & testy", icon: "CalendarDays" },
   { id: "todo", label: "Co te\u010F d\u011Blat", icon: "ListTodo" },
   { id: "shop", label: "N\xE1kupy & budget", icon: "ShoppingCart" },
   { id: "bucket", label: "Bucket List", icon: "Target" },
   { id: "notif", label: "P\u0159ipom\xEDnky", icon: "Bell" },
   { id: "resell", label: "Resell", icon: "Shirt" },
-  { id: "health", label: "Zdraví", icon: "HeartPulse", private: !0 },
 ];
 function App() {
+  useDayRollover();
   const [tabRaw, setTab] = usePersist("tab", "plan"),
     { user: rsUser } = useSyncStatus(),
     rsRole = window.RPResell.useRole(Sync.client, rsUser),
     limited = rsRole === "member",
     canResell = rsRole === "owner" || limited,
     rsLoading = rsRole === "loading",
-    // Zdraví vidí jen Robin: přihlášený účet musí mít UID z config.js (robinId) a nesmí být omezený člen
-    isRobin = !!rsUser && !!CFG.robinId && rsUser.id === CFG.robinId && !limited,
     tab = rsLoading
       ? ""
       : limited
         ? "resell"
-        : (tabRaw === "resell" && !canResell) || (tabRaw === "health" && !isRobin)
+        : (tabRaw === "resell" && !canResell) || !TABS.some((t) => t.id === tabRaw)
           ? "plan"
           : tabRaw,
     [events, setEvents] = usePersist("events3", initEvents),
@@ -4957,7 +3956,8 @@ function App() {
     [reminders, setReminders] = usePersist("reminders", []),
     [people, setPeople] = usePersist("people", []),
     [watchers, setWatchers] = usePersist("watchers", []),
-    [ns, setNs] = usePersist("notifSettings", DEFAULT_NS);
+    [ns, setNs] = usePersist("notifSettings", DEFAULT_NS),
+    [icsUrl, setIcsUrl] = usePersist("icsUrl", "");
   // Automatické časové pásmo: zapiš pásmo tohohle zařízení, ať server posílá připomínky ve správný čas
   useEffect(() => {
     if (!rsUser || limited) return;
@@ -4993,9 +3993,6 @@ function App() {
     );
   }, []);
   const [goals, setGoals] = usePersist("goals2", initGoals),
-    [cal, setCal] = usePersist("cal", []),
-    [ics, setIcs] = usePersist("ics", []),
-    mcp = null,
     [panel, setPanel] = useState(!1),
     next = useMemo(
       () =>
@@ -5091,7 +4088,7 @@ function App() {
             TABS.filter(
               (t) =>
                 !rsLoading &&
-                (limited ? t.id === "resell" : (t.id !== "resell" || canResell) && (!t.private || isRobin)),
+                (limited ? t.id === "resell" : (t.id !== "resell" || canResell)),
             ).map((t) =>
               React.createElement(
                 "button",
@@ -5122,7 +4119,6 @@ function App() {
       React.createElement(
         "div",
         { className: "max-w-6xl mx-auto" },
-        tab === "week" && React.createElement(WeekTab, { cal, setCal, ics, setIcs, events, tests, mcp }),
         tab === "plan" && React.createElement(PlanTab, { events, setEvents, tests, setTests }),
         tab === "todo" && React.createElement(TodoTab, { tasks, setTasks }),
         tab === "shop" && React.createElement(ShopTab, { shop, setShop, subs, setSubs }),
@@ -5136,7 +4132,6 @@ function App() {
           }),
         rsLoading &&
           React.createElement("p", { className: "text-muted" }, "Ov\u011B\u0159uji p\u0159\xEDstup\u2026"),
-        tab === "health" && isRobin && React.createElement(HealthTab, null),
         tab === "notif" &&
           React.createElement(NotifTab, {
             reminders,
@@ -5147,6 +4142,8 @@ function App() {
             setWatchers,
             ns,
             setNs,
+            icsUrl,
+            setIcsUrl,
           }),
       ),
     ),
