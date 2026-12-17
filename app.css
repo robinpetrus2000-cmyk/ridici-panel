@@ -22,6 +22,7 @@
   --teal-soft: #eaeae7;
   --danger: #b42318;
   --danger-soft: #fbeae7;
+  --danger-ink: #ffffff;
   --warn: #8a4b0c;
   --warn-soft: #f9efdc;
   --ok: var(--accent);
@@ -39,7 +40,7 @@
     --frame: #0d0d0c; --bg: #151514; --panel: #1d1d1b; --panel2: #2a2a27; --hover: #34342f; --field: #121211;
     --line: #2c2c29; --control: #44443f; --fg: #f1f0ec; --muted: #b3b2ac; --faint: #9a9993;
     --accent: #5cc0b2; --accent-soft: #16312d; --accent-ink: #08201d; --teal: #d2d1cb; --teal-soft: #2a2a27;
-    --danger: #f2786e; --danger-soft: #35201d; --warn: #e6b462; --warn-soft: #302616;
+    --danger: #f2786e; --danger-soft: #35201d; --danger-ink: #1a0a08; --warn: #e6b462; --warn-soft: #302616;
     --primary: #f1f0ec; --seg-on: #45453f; --primary-ink: #151514; --primary-hover: #d8d7d1;
     --scrim: rgba(0, 0, 0, .6); --float-shadow: 0 12px 32px rgba(0, 0, 0, .5);
     color-scheme: dark;
@@ -49,7 +50,7 @@
   --frame: #0d0d0c; --bg: #151514; --panel: #1d1d1b; --panel2: #2a2a27; --hover: #34342f; --field: #121211;
   --line: #2c2c29; --control: #44443f; --fg: #f1f0ec; --muted: #b3b2ac; --faint: #9a9993;
   --accent: #5cc0b2; --accent-soft: #16312d; --accent-ink: #08201d; --teal: #d2d1cb; --teal-soft: #2a2a27;
-  --danger: #f2786e; --danger-soft: #35201d; --warn: #e6b462; --warn-soft: #302616;
+  --danger: #f2786e; --danger-soft: #35201d; --danger-ink: #1a0a08; --warn: #e6b462; --warn-soft: #302616;
   --primary: #f1f0ec; --seg-on: #45453f; --primary-ink: #151514; --primary-hover: #d8d7d1;
   --scrim: rgba(0, 0, 0, .6); --float-shadow: 0 12px 32px rgba(0, 0, 0, .5);
   color-scheme: dark;
@@ -182,7 +183,7 @@ textarea.field { line-height: 1.45; }
 .btn:disabled { opacity: .45; pointer-events: none; }
 .btn-primary { background: var(--primary); color: var(--primary-ink); font-weight: 600; }
 .btn-primary:hover { background: var(--primary-hover); }
-.btn-danger { background: var(--danger); color: #fff; font-weight: 600; }
+.btn-danger { background: var(--danger); color: var(--danger-ink); font-weight: 600; }
 .btn-danger:hover { filter: brightness(1.08); background: var(--danger); }
 .btn-ghost { background: transparent; }
 .btn-ghost:hover { background: var(--panel2); }
@@ -282,3 +283,36 @@ details[open] > summary .chev { transform: rotate(90deg); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 .toast-wrap { bottom: calc(env(safe-area-inset-bottom, 0px) + 72px); }
 @media (min-width: 1024px) { .toast-wrap { bottom: 24px; } }
+
+/* ---------- iPhone a dotyk ---------- */
+/* Přepínač */
+.tgl { position: relative; flex: none; width: 46px; height: 28px; border-radius: 99px; background: var(--panel2); box-shadow: inset 0 0 0 1px var(--control); transition: background .15s; }
+.tgl > span { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 99px; background: var(--muted); transition: transform .18s cubic-bezier(.2,.8,.2,1), background .15s; }
+.tgl.on { background: var(--accent); box-shadow: none; }
+.tgl.on > span { transform: translateX(18px); background: var(--accent-ink); }
+/* Větší plocha pro prst u malých prvků */
+.check, .tgl { position: relative; }
+.check::after, .tgl::after { content: ""; position: absolute; inset: -9px; }
+/* Segmentový přepínač nikdy na dva řádky */
+.seg { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.seg::-webkit-scrollbar { display: none; }
+.seg button { white-space: nowrap; flex: none; }
+.seg-fill { display: flex; width: 100%; }
+.seg-fill button { flex: 1 1 0; padding-inline: 8px; }
+@media (min-width: 640px) { .seg-fill { width: auto; } .seg-fill button { flex: none; padding-inline: 13px; } }
+/* Datum a čas v Safari: stejná výška jako ostatní pole, nevylézá z mřížky, text vlevo */
+input[type="date"].field, input[type="time"].field, input[type="datetime-local"].field {
+  -webkit-appearance: none; appearance: none; display: block; min-width: 0; height: 42px; line-height: 26px; text-align: left;
+}
+input.field::-webkit-date-and-time-value { text-align: left; margin: 0; min-height: 26px; }
+input.field::-webkit-datetime-edit { padding: 0; }
+input[type="date"].field::-webkit-calendar-picker-indicator, input[type="time"].field::-webkit-calendar-picker-indicator { opacity: .55; }
+/* Na dotyku nikdy písmo pod 16 px v polích, jinak iPhone při psaní přiblíží stránku a rozbije rozložení */
+@media (pointer: coarse) { input, select, textarea { font-size: max(16px, 1em) !important; } }
+/* Při psaní (otevřená klávesnice) schovat spodní lištu */
+html.typing .tabbar { display: none; }
+html.typing .toast-wrap { bottom: 16px; }
+/* Žádné modré bliknutí a dvojklik-zoom na tlačítkách */
+button, a, .chip, .seg button { touch-action: manipulation; }
+/* Stránka se nikdy nesmí dát posunout do stran (clip na rozdíl od hidden nerozbije přilepenou horní lištu) */
+@supports (overflow: clip) { html, body { overflow-x: clip; } }
