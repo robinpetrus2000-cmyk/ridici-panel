@@ -1,6 +1,6 @@
 // Offline cache pro Řídicí panel. Při změně souborů zvyš VERZI.
-const VERZE = 'rp-v12';
-const SHELL = ['./', './index.html', './app.css', './config.js', './panel.js', './resell.js', './resell.html', './resell.webmanifest', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-180.png'];
+const VERZE = 'rp-v13';
+const SHELL = ['./', './index.html', './app.css', './config.js', './panel.js', './resell.js', './resell.html', './resell.webmanifest', './manifest.webmanifest', './icon-192.png', './icon-180.png'];
 const CDN = ['cdn.tailwindcss.com', 'cdnjs.cloudflare.com', 'unpkg.com', 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', e => {
@@ -34,7 +34,7 @@ self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = { title: 'Řídicí panel', body: e.data ? e.data.text() : '' }; }
   e.waitUntil(self.registration.showNotification(d.title || 'Řídicí panel', {
-    body: d.body || '', tag: d.tag, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: d.url || './' },
+    body: d.body || '', tag: d.tag, icon: 'icon-192.png', badge: 'icon-192.png', data: { url: d.url || './' },
   }));
 });
 self.addEventListener('notificationclick', e => {
