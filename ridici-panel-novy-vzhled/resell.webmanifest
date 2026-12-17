@@ -1,0 +1,25 @@
+{
+  "name": "Resell tracker",
+  "short_name": "Resell",
+  "lang": "cs",
+  "start_url": "./resell.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f1f1ef",
+  "theme_color": "#f1f1ef",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "id": "./resell.html"
+}

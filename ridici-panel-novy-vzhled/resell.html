@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Resell</title>
+<script>
+  // Vzhled: podle systému, nebo ručně zvolený v Účtu (uloženo jen v tomto zařízení).
+  try { var t = JSON.parse(localStorage.getItem('rpdash.v1.theme') || '"auto"'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif&display=swap">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Resell">
+<meta name="theme-color" content="#f1f1ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0d0c" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="resell.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>
+  tailwind.config = {
+    corePlugins: { preflight: true },
+    theme: { extend: {
+      colors: {
+        bg: 'var(--bg)', panel: 'var(--panel)', panel2: 'var(--panel2)', line: 'var(--line)',
+        fg: 'var(--fg)', muted: 'var(--muted)', accent: 'var(--accent)', teal: 'var(--teal)',
+        danger: 'var(--danger)', ok: 'var(--ok)'
+      },
+      fontFamily: {
+        display: ['"Instrument Sans"', 'Inter', 'system-ui', 'sans-serif'],
+        body: ['"Instrument Sans"', 'Inter', 'system-ui', 'sans-serif'],
+        mono: ['"Instrument Sans"', 'Inter', 'system-ui', 'sans-serif']
+      }
+    } }
+  };
+</script>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="root">
+  <div class="gutter" style="padding-block: 40px; color: var(--muted);">Načítám…</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script>window.react = window.React; /* lucide-react UMD hledá globální „react“ (malým) */</script>
+<script src="https://unpkg.com/lucide-react@0.344.0/dist/umd/lucide-react.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="resell.js"></script>
+<script>
+  ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(window.RPResell.StandaloneApp));
+  if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+</script>
+</body>
+</html>
