@@ -3,21 +3,21 @@
   const { useState, useEffect, useMemo, useRef, useCallback } = React;
   const BUCKET = "resell-photos";
   const SIZES = ["XS", "S", "M", "L", "XL"];
-  const STATUSES = ["K prodeji", "Inzerov\xE1no", "Prod\xE1no"];
-  const PROMOS = ["\u017D\xE1dn\xE9", "Vinted", "Facebook"];
+  const STATUSES = ["K prodeji", "Inzerováno", "Prodáno"];
+  const PROMOS = ["Žádné", "Vinted", "Facebook"];
   const CONDITIONS = [
-    "Nov\xFD s visa\u010Dkou",
-    "Nov\xFD / neno\u0161en\xFD",
-    "No\u0161en\xE9, ale ve velmi dobr\xE9m stavu",
-    "No\u0161en\xE9, v dobr\xE9m stavu",
+    "Nový s visačkou",
+    "Nový / nenošený",
+    "Nošené, ale ve velmi dobrém stavu",
+    "Nošené, v dobrém stavu",
     "S drobnou vadou (viz fotky)"
   ];
   const ROLE_KEY = "rpresell.role";
   const CACHE_KEY = "rpresell.items";
   const FILTER_KEY = "rpresell.filter";
   const ARCHIVE_DAYS = 30;
-  const LISTING_PROMO = "Mrkn\u011Bte na slevy na sety \u{1F525}\u{1F525}";
-  const LISTING_SHIPPING = "Pos\xEDl\xE1m p\u0159es Z\xE1silkovnu (+89 K\u010D) / AlzaBox (+54 K\u010D) / nebo osobn\xED p\u0159ed\xE1n\xED u metra L\xE1dv\xED, konkr\xE9tn\xED dny metro Bud\u011Bjovick\xE1 / dohoda.";
+  const LISTING_PROMO = "Mrkněte na slevy na sety 🔥🔥";
+  const LISTING_SHIPPING = "Posílám přes Zásilkovnu (+89 Kč) / AlzaBox (+54 Kč) / nebo osobní předání u metra Ládví, konkrétní dny metro Budějovická / dohoda.";
   const store = {
     get(k) {
       try {
@@ -42,11 +42,11 @@
   const num = (v) => v === null || v === void 0 || v === "" ? null : Number(v);
   const round2 = (v) => Math.round(v * 100) / 100;
   function netProfit(i) {
-    const promo = i.promo_channel === "\u017D\xE1dn\xE9" ? 0 : num(i.promo_amount) || 0;
+    const promo = i.promo_channel === "Žádné" ? 0 : num(i.promo_amount) || 0;
     return round2((num(i.sale_price) || 0) - (num(i.purchase_price) || 0) - promo - (num(i.shipping) || 0));
   }
   function summarize(items) {
-    const sold = items.filter((i) => i.status === "Prod\xE1no");
+    const sold = items.filter((i) => i.status === "Prodáno");
     return { soldCount: sold.length, totalProfit: round2(sold.reduce((s, i) => s + netProfit(i), 0)) };
   }
   function uniqueBrands(items) {
@@ -66,25 +66,25 @@
     d.setDate(d.getDate() - ARCHIVE_DAYS);
     return localDate(d);
   }
-  const isArchived = (i, cutoff) => i.status === "Prod\xE1no" && (!i.sold_at || i.sold_at <= cutoff);
-  const shortDate = (iso) => iso ? (/* @__PURE__ */ new Date(iso + "T12:00:00")).toLocaleDateString("cs-CZ", { day: "numeric", month: "numeric", year: "2-digit" }) : "\u2014";
+  const isArchived = (i, cutoff) => i.status === "Prodáno" && (!i.sold_at || i.sold_at <= cutoff);
+  const shortDate = (iso) => iso ? (/* @__PURE__ */ new Date(iso + "T12:00:00")).toLocaleDateString("cs-CZ", { day: "numeric", month: "numeric", year: "2-digit" }) : "—";
   const cap = (s) => s ? s.charAt(0).toLocaleUpperCase("cs") + s.slice(1) : s;
   const cleanName = (s) => (s || "").replace(/\([^)]*\)/g, "").replace(/\s+/g, " ").trim();
   const TYPE_LINES = [
-    [/rolák/, "Skv\u011Ble dopln\xED \u0161atn\xEDk v chladn\u011Bj\u0161\xEDch dnech. Je z p\u0159\xEDjemn\xE9ho a h\u0159ejiv\xE9ho materi\xE1lu, kter\xFD zajist\xED maxim\xE1ln\xED pohodl\xED p\u0159i celodenn\xEDm no\u0161en\xED."],
-    [/mikin/, "Ide\xE1ln\xED na ka\u017Ed\xFD den i na chladn\u011Bj\u0161\xED ve\u010Dery. M\u011Bkk\xFD a p\u0159\xEDjemn\xFD materi\xE1l zajist\xED pohodl\xED p\u0159i celodenn\xEDm no\u0161en\xED."],
-    [/svetr/, "Zah\u0159eje v chladn\xFDch dnech a hod\xED se do pr\xE1ce, do \u0161koly i na volno."],
-    [/polo/, "Klasick\xFD st\u0159ih s l\xEDme\u010Dkem, hod\xED se na b\u011B\u017En\xE9 no\u0161en\xED i do spole\u010Dnosti."],
-    [/košil/, "Hod\xED se do pr\xE1ce, na oslavu i na b\u011B\u017En\xE9 no\u0161en\xED."],
-    [/šortk|kraťas/, "Ide\xE1ln\xED na b\u011Bh, do posilovny nebo na b\u011B\u017En\xE9 letn\xED no\u0161en\xED. Lehk\xFD a rychleschnouc\xED materi\xE1l zajist\xED maxim\xE1ln\xED pohodl\xED p\u0159i ka\u017Ed\xE9m pohybu."],
-    [/legín/, "Pru\u017En\xFD materi\xE1l dr\u017E\xED tvar a nikde ne\u0161krt\xED, ide\xE1ln\xED na cvi\u010Den\xED i voln\xFD \u010Das."],
-    [/top/, "Pohodln\xFD na cvi\u010Den\xED i na b\u011B\u017En\xE9 no\u0161en\xED."],
-    [/trik|tričk/, "Lehk\xFD a p\u0159\xEDjemn\xFD materi\xE1l, dob\u0159e se nos\xED samotn\xE9 i pod mikinu."],
-    [/bund|kabát/, "Spolehliv\u011B ochr\xE1n\xED p\u0159ed v\u011Btrem a chladem a hod\xED se ke v\u0161emu."],
-    [/kalhot|teplák/, "Pohodln\xFD st\u0159ih na ka\u017Ed\xFD den."]
+    [/rolák/, "Skvěle doplní šatník v chladnějších dnech. Je z příjemného a hřejivého materiálu, který zajistí maximální pohodlí při celodenním nošení."],
+    [/mikin/, "Ideální na každý den i na chladnější večery. Měkký a příjemný materiál zajistí pohodlí při celodenním nošení."],
+    [/svetr/, "Zahřeje v chladných dnech a hodí se do práce, do školy i na volno."],
+    [/polo/, "Klasický střih s límečkem, hodí se na běžné nošení i do společnosti."],
+    [/košil/, "Hodí se do práce, na oslavu i na běžné nošení."],
+    [/šortk|kraťas/, "Ideální na běh, do posilovny nebo na běžné letní nošení. Lehký a rychleschnoucí materiál zajistí maximální pohodlí při každém pohybu."],
+    [/legín/, "Pružný materiál drží tvar a nikde neškrtí, ideální na cvičení i volný čas."],
+    [/top/, "Pohodlný na cvičení i na běžné nošení."],
+    [/trik|tričk/, "Lehký a příjemný materiál, dobře se nosí samotné i pod mikinu."],
+    [/bund|kabát/, "Spolehlivě ochrání před větrem a chladem a hodí se ke všemu."],
+    [/kalhot|teplák/, "Pohodlný střih na každý den."]
   ];
   function listingTitle(f) {
-    const base = cap(cleanName(f.name)) || "Oble\u010Den\xED";
+    const base = cap(cleanName(f.name)) || "Oblečení";
     const brand = f.brand.trim();
     return [base, brand && !base.toLowerCase().includes(brand.toLowerCase()) ? brand : "", f.size ? "vel. " + f.size : ""].filter(Boolean).join(" ");
   }
@@ -98,28 +98,28 @@
     const name = cleanName(f.name).toLocaleLowerCase("cs");
     const brand = f.brand.trim();
     const isSet = /\bset\b|sada/.test(name);
-    const typeLine = (TYPE_LINES.find(([re]) => re.test(name)) || [null, "Pohodln\xFD a dob\u0159e padnouc\xED kousek na ka\u017Ed\xFD den."])[1];
-    const setLine = isSet ? " Lze je zakoupit po jednom kusu nebo jako celou v\xFDhodnou sadu." : "";
-    const what = (name || "oble\u010Den\xED") + (brand ? " od zna\u010Dky " + brand : "");
+    const typeLine = (TYPE_LINES.find(([re]) => re.test(name)) || [null, "Pohodlný a dobře padnoucí kousek na každý den."])[1];
+    const setLine = isSet ? " Lze je zakoupit po jednom kusu nebo jako celou výhodnou sadu." : "";
+    const what = (name || "oblečení") + (brand ? " od značky " + brand : "");
     const spec = [
-      ["Zna\u010Dka", brand],
+      ["Značka", brand],
       ["Velikost", f.size],
       ["Barva", f.color.trim()],
-      ["Materi\xE1l", f.material.trim()],
-      ["St\u0159ih", f.fit.trim()],
+      ["Materiál", f.material.trim()],
+      ["Střih", f.fit.trim()],
       ["Stav", f.condition]
     ].filter(([, v]) => v);
     if (platform === "fb") {
       const price = parse(f.listPrice);
       return [
-        `Prod\xE1m ${accusative(name || "oble\u010Den\xED")}${brand ? " od zna\u010Dky " + brand : ""}. ${typeLine}${setLine}`,
+        `Prodám ${accusative(name || "oblečení")}${brand ? " od značky " + brand : ""}. ${typeLine}${setLine}`,
         "",
         "Specifikace:",
-        ...spec.map(([k, v]) => `\u2022 ${k}: ${v}`),
+        ...spec.map(([k, v]) => `• ${k}: ${v}`),
         "",
-        "\u{1F4E6} Doprava a cena:",
+        "📦 Doprava a cena:",
         LISTING_SHIPPING,
-        price !== null ? `Cena: ${fmt.format(price)} K\u010D` : "Cena: \u2026 K\u010D"
+        price !== null ? `Cena: ${fmt.format(price)} Kč` : "Cena: … Kč"
       ].join("\n");
     }
     return [`${cap(what)}. ${typeLine}${setLine}`, LISTING_PROMO, "", "Specifikace:", ...spec.map(([k, v]) => `${k}: ${v}`)].join("\n");
@@ -140,8 +140,8 @@
   }
   const fmt = new Intl.NumberFormat("cs-CZ", { maximumFractionDigits: 2 });
   const fmtSigned = new Intl.NumberFormat("cs-CZ", { maximumFractionDigits: 2, signDisplay: "exceptZero" });
-  const czk = (v) => fmt.format(v) + " K\u010D";
-  const czkSigned = (v) => fmtSigned.format(v).replace("-", "\u2212") + " K\u010D";
+  const czk = (v) => fmt.format(v) + " Kč";
+  const czkSigned = (v) => fmtSigned.format(v).replace("-", "−") + " Kč";
   const toneColor = (v) => v > 0 ? "var(--ok)" : v < 0 ? "var(--danger)" : "var(--fg)";
   async function compressImage(file) {
     try {
@@ -177,7 +177,7 @@
   async function removePhoto(client, path) {
     if (!path) return;
     const { error } = await client.storage.from(BUCKET).remove([path]);
-    if (error) console.warn("Fotku se nepoda\u0159ilo smazat", error);
+    if (error) console.warn("Fotku se nepodařilo smazat", error);
   }
   function useRole(client, user) {
     const [role, setRole] = useState(() => (store.get(ROLE_KEY) || {}).role || "none");
@@ -225,7 +225,7 @@
       const { data, error: error2 } = await client.from("resell_items").select("*").order("created_at", { ascending: false });
       if (error2) {
         setError(
-          navigator.onLine ? "Polo\u017Eky se nena\u010Detly: " + error2.message : "Jsi offline. Ukazuju posledn\xED sta\u017Een\xFD stav, \xFApravy p\u016Fjdou po p\u0159ipojen\xED."
+          navigator.onLine ? "Položky se nenačetly: " + error2.message : "Jsi offline. Ukazuju poslední stažený stav, úpravy půjdou po připojení."
         );
         return;
       }
@@ -248,7 +248,7 @@
     }, [client, enabled, load]);
     return { items, error, reload: load };
   }
-  const STATUS_CHIP = { "K prodeji": "chip", Inzerov\u00E1no: "chip chip-mid", Prod\u00E1no: "chip chip-ok" };
+  const STATUS_CHIP = { "K prodeji": "chip", Inzerováno: "chip chip-mid", Prodáno: "chip chip-ok" };
   function useHeaderOffset() {
     const [h, setH] = useState(0);
     useEffect(() => {
@@ -275,20 +275,20 @@
           className: "card px-4 py-3 flex items-end justify-between gap-4",
           style: { borderColor: totalProfit < 0 ? "var(--danger)" : totalProfit > 0 ? "#2a6b43" : "var(--line)" }
         },
-        /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "text-sm text-muted" }, totalProfit < 0 ? "Celkov\xE1 ztr\xE1ta" : "Celkov\xFD profit"), /* @__PURE__ */ React.createElement(
+        /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "text-sm text-muted" }, totalProfit < 0 ? "Celková ztráta" : "Celkový profit"), /* @__PURE__ */ React.createElement(
           "div",
           {
-            className: "font-display font-bold tnum leading-none truncate",
-            style: { fontSize: "clamp(2rem, 9vw, 3.25rem)", color: toneColor(totalProfit) }
+            className: "serif tnum leading-none truncate",
+            style: { fontSize: "clamp(2.25rem, 9vw, 3rem)", color: toneColor(totalProfit) }
           },
           czkSigned(totalProfit)
         )),
-        /* @__PURE__ */ React.createElement("div", { className: "flex gap-5 shrink-0 text-right" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "font-display text-3xl font-bold tnum leading-none" }, soldCount), /* @__PURE__ */ React.createElement("div", { className: "text-sm text-muted" }, "prod\xE1no")), /* @__PURE__ */ React.createElement("div", { className: "hidden sm:block" }, /* @__PURE__ */ React.createElement("div", { className: "font-display text-3xl font-bold tnum leading-none text-muted" }, inStock), /* @__PURE__ */ React.createElement("div", { className: "text-sm text-muted" }, "skladem")))
+        /* @__PURE__ */ React.createElement("div", { className: "flex gap-5 shrink-0 text-right" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "serif text-[34px] tnum leading-none" }, soldCount), /* @__PURE__ */ React.createElement("div", { className: "text-sm text-muted" }, "prodáno")), /* @__PURE__ */ React.createElement("div", { className: "hidden sm:block" }, /* @__PURE__ */ React.createElement("div", { className: "serif text-[34px] tnum leading-none text-muted" }, inStock), /* @__PURE__ */ React.createElement("div", { className: "text-sm text-muted" }, "skladem")))
       )
     );
   }
   function ItemCard({ item, client, onOpen }) {
-    const sold = item.status === "Prod\xE1no";
+    const sold = item.status === "Prodáno";
     const profit = netProfit(item);
     const url = photoUrl(client, item.photo_path);
     return /* @__PURE__ */ React.createElement("button", { type: "button", onClick: onOpen, className: "card overflow-hidden text-left flex flex-col min-w-0 hover:border-muted" }, /* @__PURE__ */ React.createElement("div", { className: "relative w-full", style: { aspectRatio: "4 / 5", background: "var(--panel2)" } }, url ? /* @__PURE__ */ React.createElement(
@@ -300,7 +300,7 @@
         className: "absolute inset-0 w-full h-full object-cover",
         style: sold ? { filter: "grayscale(1)", opacity: 0.55 } : void 0
       }
-    ) : /* @__PURE__ */ React.createElement("div", { className: "absolute inset-0 grid place-items-center p-3" }, /* @__PURE__ */ React.createElement("span", { className: "font-display text-2xl font-bold text-center break-words", style: { color: "var(--line)" } }, item.brand)), /* @__PURE__ */ React.createElement("span", { className: STATUS_CHIP[item.status] + " absolute left-2 bottom-2", style: { background: sold ? void 0 : "var(--bg)" } }, item.status), item.size && /* @__PURE__ */ React.createElement("span", { className: "chip absolute right-2 top-2", style: { background: "var(--bg)", color: "var(--fg)" } }, item.size)), /* @__PURE__ */ React.createElement("div", { className: "p-3 flex flex-col gap-0.5 min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "font-semibold truncate" }, item.brand), item.name && /* @__PURE__ */ React.createElement("div", { className: "text-sm text-muted truncate" }, item.name), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap items-baseline justify-between gap-x-2 mt-1 text-sm tnum" }, /* @__PURE__ */ React.createElement("span", { className: "text-muted" }, czk(num(item.purchase_price) || 0), item.sale_price != null && ` \u2192 ${czk(num(item.sale_price))}`), (sold || item.sale_price != null) && /* @__PURE__ */ React.createElement("span", { className: "font-semibold", style: { color: toneColor(profit) } }, czkSigned(profit)))));
+    ) : /* @__PURE__ */ React.createElement("div", { className: "absolute inset-0 grid place-items-center p-3" }, /* @__PURE__ */ React.createElement("span", { className: "font-display text-2xl font-bold text-center break-words", style: { color: "var(--line)" } }, item.brand)), /* @__PURE__ */ React.createElement("span", { className: STATUS_CHIP[item.status] + " absolute left-2 bottom-2", style: { background: sold ? void 0 : "var(--bg)" } }, item.status), item.size && /* @__PURE__ */ React.createElement("span", { className: "chip absolute right-2 top-2", style: { background: "var(--bg)", color: "var(--fg)" } }, item.size)), /* @__PURE__ */ React.createElement("div", { className: "p-3 flex flex-col gap-0.5 min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "font-semibold truncate" }, item.brand), item.name && /* @__PURE__ */ React.createElement("div", { className: "text-sm text-muted truncate" }, item.name), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap items-baseline justify-between gap-x-2 mt-1 text-sm tnum" }, /* @__PURE__ */ React.createElement("span", { className: "text-muted" }, czk(num(item.purchase_price) || 0), item.sale_price != null && ` → ${czk(num(item.sale_price))}`), (sold || item.sale_price != null) && /* @__PURE__ */ React.createElement("span", { className: "font-semibold", style: { color: toneColor(profit) } }, czkSigned(profit)))));
   }
   function Sheet({ title, onClose, children }) {
     useEffect(() => {
@@ -334,7 +334,7 @@
           "aria-modal": "true",
           "aria-label": title
         },
-        /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-3" }, /* @__PURE__ */ React.createElement("h2", { className: "font-display text-xl font-semibold" }, title), /* @__PURE__ */ React.createElement("button", { type: "button", className: "icon-btn", onClick: onClose, "aria-label": "Zav\u0159\xEDt" }, /* @__PURE__ */ React.createElement(Ico, { name: "X", size: 18 }))),
+        /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-3" }, /* @__PURE__ */ React.createElement("h2", { className: "font-display text-xl font-semibold" }, title), /* @__PURE__ */ React.createElement("button", { type: "button", className: "icon-btn", onClick: onClose, "aria-label": "Zavřít" }, /* @__PURE__ */ React.createElement(Ico, { name: "X", size: 18 }))),
         children
       )
     );
@@ -353,7 +353,7 @@
       purchase: toInput(item && item.purchase_price),
       sale: toInput(item && item.sale_price),
       status: item ? item.status : "K prodeji",
-      channel: item ? item.promo_channel : "\u017D\xE1dn\xE9",
+      channel: item ? item.promo_channel : "Žádné",
       promo: item && num(item.promo_amount) ? toInput(item.promo_amount) : "",
       shipping: item && num(item.shipping) ? toInput(item.shipping) : "",
       boughtAt: item ? item.bought_at || "" : today(),
@@ -370,7 +370,7 @@
         ...p,
         [k]: value,
         // Při přepnutí na Prodáno se datum prodeje vyplní dnešním dnem
-        ...k === "status" && value === "Prod\xE1no" && !p.soldAt ? { soldAt: today() } : {}
+        ...k === "status" && value === "Prodáno" && !p.soldAt ? { soldAt: today() } : {}
       }));
       setError("");
     };
@@ -420,14 +420,14 @@
     });
     const shown = preview || (photoRemoved ? null : photoUrl(client, item && item.photo_path));
     function problem() {
-      if (!f.brand.trim()) return "Vypl\u0148 zna\u010Dku.";
+      if (!f.brand.trim()) return "Vyplň značku.";
       const purchase = parse(f.purchase);
-      if (purchase === null) return "Vypl\u0148 n\xE1kupn\xED cenu.";
-      if (f.status === "Prod\xE1no" && sale === null) return "U prodan\xE9 polo\u017Eky vypl\u0148 prodejn\xED cenu.";
-      if (f.channel !== "\u017D\xE1dn\xE9" && parse(f.promo) === null) return "Vypl\u0148 \u010D\xE1stku za promo.";
+      if (purchase === null) return "Vyplň nákupní cenu.";
+      if (f.status === "Prodáno" && sale === null) return "U prodané položky vyplň prodejní cenu.";
+      if (f.channel !== "Žádné" && parse(f.promo) === null) return "Vyplň částku za promo.";
       if ([purchase, sale, parse(f.promo), parse(f.shipping), parse(f.listPrice)].some((n) => n !== null && (!Number.isFinite(n) || n < 0)))
-        return "\u010C\xE1stky mus\xED b\xFDt \u010D\xEDsla od nuly v\xFD\u0161.";
-      if (!navigator.onLine) return "Jsi offline. Ulo\u017E to, a\u017E bude\u0161 p\u0159ipojen\xFD.";
+        return "Částky musí být čísla od nuly výš.";
+      if (!navigator.onLine) return "Jsi offline. Ulož to, až budeš připojený.";
       return null;
     }
     async function save(e) {
@@ -438,10 +438,10 @@
       let newPath = null;
       try {
         if (file) {
-          setBusy("Nahr\xE1v\xE1m fotku\u2026");
+          setBusy("Nahrávám fotku…");
           newPath = await uploadPhoto(client, file);
         }
-        setBusy("Ukl\xE1d\xE1m\u2026");
+        setBusy("Ukládám…");
         const photo_path = archived ? null : newPath || (photoRemoved ? null : oldPath);
         const data = {
           photo_path,
@@ -452,10 +452,10 @@
           sale_price: sale,
           status: f.status,
           promo_channel: f.channel,
-          promo_amount: f.channel === "\u017D\xE1dn\xE9" ? 0 : parse(f.promo),
+          promo_amount: f.channel === "Žádné" ? 0 : parse(f.promo),
           shipping: parse(f.shipping) || 0,
           bought_at: f.boughtAt || null,
-          sold_at: f.status === "Prod\xE1no" ? f.soldAt || null : null,
+          sold_at: f.status === "Prodáno" ? f.soldAt || null : null,
           color: f.color.trim(),
           material: f.material.trim(),
           fit: f.fit.trim(),
@@ -472,29 +472,29 @@
       } catch (err) {
         console.error(err);
         if (newPath) await removePhoto(client, newPath);
-        setError("Ulo\u017Een\xED se nepovedlo: " + (err.message || "zkontroluj p\u0159ipojen\xED") + ".");
+        setError("Uložení se nepovedlo: " + (err.message || "zkontroluj připojení") + ".");
         setBusy(null);
       }
     }
     async function remove() {
-      if (!navigator.onLine) return setError("Jsi offline. Sma\u017E to, a\u017E bude\u0161 p\u0159ipojen\xFD.");
-      setBusy("Ma\u017Eu\u2026");
+      if (!navigator.onLine) return setError("Jsi offline. Smaž to, až budeš připojený.");
+      setBusy("Mažu…");
       const { error: error2 } = await client.from("resell_items").delete().eq("id", item.id);
       if (error2) {
-        setError("Smaz\xE1n\xED se nepovedlo: " + error2.message + ".");
+        setError("Smazání se nepovedlo: " + error2.message + ".");
         return setBusy(null);
       }
       await removePhoto(client, item.photo_path);
       onClose(true);
     }
-    return /* @__PURE__ */ React.createElement(Sheet, { title: item ? "Upravit polo\u017Eku" : "P\u0159idat polo\u017Eku", onClose: () => onClose(false) }, /* @__PURE__ */ React.createElement("form", { onSubmit: save, noValidate: true, className: "flex flex-col gap-4" }, archived && /* @__PURE__ */ React.createElement("p", { className: "text-sm text-muted" }, "Prod\xE1no p\u0159ed v\xEDc ne\u017E ", ARCHIVE_DAYS, " dny, polo\u017Eka je v tabulce prodan\xFDch a fotka u\u017E je smazan\xE1."), !archived && /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-4" }, /* @__PURE__ */ React.createElement(
+    return /* @__PURE__ */ React.createElement(Sheet, { title: item ? "Upravit položku" : "Přidat položku", onClose: () => onClose(false) }, /* @__PURE__ */ React.createElement("form", { onSubmit: save, noValidate: true, className: "flex flex-col gap-4" }, archived && /* @__PURE__ */ React.createElement("p", { className: "text-sm text-muted" }, "Prodáno před víc než ", ARCHIVE_DAYS, " dny, položka je v tabulce prodaných a fotka už je smazaná."), !archived && /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-4" }, /* @__PURE__ */ React.createElement(
       "div",
       {
         className: "w-24 shrink-0 overflow-hidden rounded-lg grid place-items-center border border-line",
         style: { aspectRatio: "4 / 5", background: "var(--panel2)" }
       },
-      shown ? /* @__PURE__ */ React.createElement("img", { src: shown, alt: "N\xE1hled fotky", className: "w-full h-full object-cover" }) : /* @__PURE__ */ React.createElement(Ico, { name: "ImagePlus", size: 22, className: "text-muted" })
-    ), /* @__PURE__ */ React.createElement("div", { className: "flex flex-col items-start gap-2" }, /* @__PURE__ */ React.createElement("label", { className: "btn cursor-pointer", style: { position: "relative" } }, /* @__PURE__ */ React.createElement(Ico, { name: "Camera", size: 15 }), shown ? "Vym\u011Bnit fotku" : "Vybrat fotku", /* @__PURE__ */ React.createElement(
+      shown ? /* @__PURE__ */ React.createElement("img", { src: shown, alt: "Náhled fotky", className: "w-full h-full object-cover" }) : /* @__PURE__ */ React.createElement(Ico, { name: "ImagePlus", size: 22, className: "text-muted" })
+    ), /* @__PURE__ */ React.createElement("div", { className: "flex flex-col items-start gap-2" }, /* @__PURE__ */ React.createElement("label", { className: "btn cursor-pointer", style: { position: "relative" } }, /* @__PURE__ */ React.createElement(Ico, { name: "Camera", size: 15 }), shown ? "Vyměnit fotku" : "Vybrat fotku", /* @__PURE__ */ React.createElement(
       "input",
       {
         type: "file",
@@ -520,7 +520,7 @@
         }
       },
       "Odebrat fotku"
-    ))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement(Field, { label: "Zna\u010Dka" }, /* @__PURE__ */ React.createElement(
+    ))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement(Field, { label: "Značka" }, /* @__PURE__ */ React.createElement(
       "input",
       {
         className: "field",
@@ -544,7 +544,7 @@
         }
       },
       s
-    )))), /* @__PURE__ */ React.createElement(Field, { label: "Druh oble\u010Den\xED" }, /* @__PURE__ */ React.createElement("input", { className: "field", value: f.name, placeholder: "nap\u0159. p\xE1nsk\xE1 \u0161ed\xE1 mikina", onChange: set("name") })), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-3" }, /* @__PURE__ */ React.createElement(Field, { label: "Velikost" }, /* @__PURE__ */ React.createElement("select", { className: "field", value: f.size, onChange: set("size") }, /* @__PURE__ */ React.createElement("option", { value: "" }, "Neuvedeno"), SIZES.map((s) => /* @__PURE__ */ React.createElement("option", { key: s }, s)))), /* @__PURE__ */ React.createElement(Field, { label: "Stav" }, /* @__PURE__ */ React.createElement("select", { className: "field", value: f.status, onChange: set("status") }, STATUSES.map((s) => /* @__PURE__ */ React.createElement("option", { key: s }, s)))), /* @__PURE__ */ React.createElement(Field, { label: "N\xE1kupn\xED cena (K\u010D)" }, /* @__PURE__ */ React.createElement("input", { className: "field tnum", type: "number", min: "0", step: "any", inputMode: "decimal", value: f.purchase, onChange: set("purchase") })), /* @__PURE__ */ React.createElement(Field, { label: "Prodejn\xED cena (K\u010D)" }, /* @__PURE__ */ React.createElement("input", { className: "field tnum", type: "number", min: "0", step: "any", inputMode: "decimal", value: f.sale, onChange: set("sale") })), /* @__PURE__ */ React.createElement(Field, { label: "Promo" }, /* @__PURE__ */ React.createElement("select", { className: "field", value: f.channel, onChange: set("channel") }, PROMOS.map((s) => /* @__PURE__ */ React.createElement("option", { key: s }, s)))), /* @__PURE__ */ React.createElement(Field, { label: "\u010C\xE1stka za promo (K\u010D)" }, /* @__PURE__ */ React.createElement(
+    )))), /* @__PURE__ */ React.createElement(Field, { label: "Druh oblečení" }, /* @__PURE__ */ React.createElement("input", { className: "field", value: f.name, placeholder: "např. pánská šedá mikina", onChange: set("name") })), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-3" }, /* @__PURE__ */ React.createElement(Field, { label: "Velikost" }, /* @__PURE__ */ React.createElement("select", { className: "field", value: f.size, onChange: set("size") }, /* @__PURE__ */ React.createElement("option", { value: "" }, "Neuvedeno"), SIZES.map((s) => /* @__PURE__ */ React.createElement("option", { key: s }, s)))), /* @__PURE__ */ React.createElement(Field, { label: "Stav" }, /* @__PURE__ */ React.createElement("select", { className: "field", value: f.status, onChange: set("status") }, STATUSES.map((s) => /* @__PURE__ */ React.createElement("option", { key: s }, s)))), /* @__PURE__ */ React.createElement(Field, { label: "Nákupní cena (Kč)" }, /* @__PURE__ */ React.createElement("input", { className: "field tnum", type: "number", min: "0", step: "any", inputMode: "decimal", value: f.purchase, onChange: set("purchase") })), /* @__PURE__ */ React.createElement(Field, { label: "Prodejní cena (Kč)" }, /* @__PURE__ */ React.createElement("input", { className: "field tnum", type: "number", min: "0", step: "any", inputMode: "decimal", value: f.sale, onChange: set("sale") })), /* @__PURE__ */ React.createElement(Field, { label: "Promo" }, /* @__PURE__ */ React.createElement("select", { className: "field", value: f.channel, onChange: set("channel") }, PROMOS.map((s) => /* @__PURE__ */ React.createElement("option", { key: s }, s)))), /* @__PURE__ */ React.createElement(Field, { label: "Částka za promo (Kč)" }, /* @__PURE__ */ React.createElement(
       "input",
       {
         className: "field tnum",
@@ -552,12 +552,12 @@
         min: "0",
         step: "any",
         inputMode: "decimal",
-        disabled: f.channel === "\u017D\xE1dn\xE9",
-        style: f.channel === "\u017D\xE1dn\xE9" ? { opacity: 0.45 } : void 0,
-        value: f.channel === "\u017D\xE1dn\xE9" ? "" : f.promo,
+        disabled: f.channel === "Žádné",
+        style: f.channel === "Žádné" ? { opacity: 0.45 } : void 0,
+        value: f.channel === "Žádné" ? "" : f.promo,
         onChange: set("promo")
       }
-    )), /* @__PURE__ */ React.createElement(Field, { label: "Doprava (K\u010D)" }, /* @__PURE__ */ React.createElement("input", { className: "field tnum", type: "number", min: "0", step: "any", inputMode: "decimal", value: f.shipping, onChange: set("shipping") })), /* @__PURE__ */ React.createElement(Field, { label: "Koupeno" }, /* @__PURE__ */ React.createElement("input", { className: "field", type: "date", value: f.boughtAt, onChange: set("boughtAt") })), f.status === "Prod\xE1no" && /* @__PURE__ */ React.createElement(Field, { label: "Prod\xE1no dne" }, /* @__PURE__ */ React.createElement("input", { className: "field", type: "date", value: f.soldAt, onChange: set("soldAt") }))), /* @__PURE__ */ React.createElement("details", { className: "card p-4 flex flex-col gap-3", style: { background: "var(--panel2)" }, open: !item || item.status !== "Prod\xE1no" }, /* @__PURE__ */ React.createElement("summary", { className: "font-display font-semibold cursor-pointer" }, "Inzer\xE1t na Vinted a Facebook"), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-3 mt-3" }, /* @__PURE__ */ React.createElement(Field, { label: "Barva" }, /* @__PURE__ */ React.createElement("input", { className: "field", value: f.color, placeholder: "nap\u0159. \u0160ed\xE1", onChange: set("color") })), /* @__PURE__ */ React.createElement(Field, { label: "Cena na Facebooku (K\u010D)" }, /* @__PURE__ */ React.createElement("input", { className: "field tnum", type: "number", min: "0", step: "any", inputMode: "decimal", value: f.listPrice, onChange: set("listPrice") })), /* @__PURE__ */ React.createElement(Field, { label: "Materi\xE1l" }, /* @__PURE__ */ React.createElement("input", { className: "field", value: f.material, placeholder: "nap\u0159. bavlna", onChange: set("material") })), /* @__PURE__ */ React.createElement(Field, { label: "St\u0159ih" }, /* @__PURE__ */ React.createElement("input", { className: "field", value: f.fit, placeholder: "nap\u0159. s kapuc\xED", onChange: set("fit") }))), /* @__PURE__ */ React.createElement("div", { className: "mt-3" }, /* @__PURE__ */ React.createElement(Field, { label: "Stav oble\u010Den\xED" }, /* @__PURE__ */ React.createElement("select", { className: "field", value: f.condition, onChange: set("condition") }, /* @__PURE__ */ React.createElement("option", { value: "" }, "Neuvedeno"), CONDITIONS.map((s) => /* @__PURE__ */ React.createElement("option", { key: s }, s))))), /* @__PURE__ */ React.createElement("div", { className: "seg mt-4", role: "group", "aria-label": "Kam inzer\xE1t" }, [["vinted", "Vinted"], ["fb", "Facebook"]].map(([k, label]) => /* @__PURE__ */ React.createElement("button", { key: k, type: "button", "aria-pressed": platform === k, onClick: () => setPlatform(k) }, label, own[k] !== null && /* @__PURE__ */ React.createElement("span", { className: "text-muted" }, " (upraveno)")))), /* @__PURE__ */ React.createElement("div", { className: "mt-3 flex items-center justify-between gap-2" }, /* @__PURE__ */ React.createElement("span", { className: "text-sm text-muted" }, "N\xE1zev"), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn", style: { padding: "4px 10px", fontSize: 13 }, onClick: () => copy("title", title) }, /* @__PURE__ */ React.createElement(Ico, { name: copied === "title" ? "Check" : "Copy", size: 13 }), copied === "title" ? "Zkop\xEDrov\xE1no" : "Kop\xEDrovat")), /* @__PURE__ */ React.createElement("p", { className: "field mt-1", style: { whiteSpace: "normal" } }, title), /* @__PURE__ */ React.createElement("div", { className: "mt-3 flex items-center justify-between gap-2" }, /* @__PURE__ */ React.createElement("span", { className: "text-sm text-muted" }, listingEdited ? "Popis (upraven\xFD ru\u010Dn\u011B)" : "Popis (vytv\xE1\u0159\xED se z pol\xED)"), /* @__PURE__ */ React.createElement("div", { className: "flex gap-2" }, listingEdited && /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn", style: { padding: "4px 10px", fontSize: 13 }, onClick: () => setOwn((o) => ({ ...o, [platform]: null })) }, /* @__PURE__ */ React.createElement(Ico, { name: "RotateCcw", size: 13 }), "Vytvo\u0159it znovu"), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn btn-primary", style: { padding: "4px 10px", fontSize: 13 }, onClick: () => copy("text", listing) }, /* @__PURE__ */ React.createElement(Ico, { name: copied === "text" ? "Check" : "Copy", size: 13 }), copied === "text" ? "Zkop\xEDrov\xE1no" : "Kop\xEDrovat"))), /* @__PURE__ */ React.createElement(
+    )), /* @__PURE__ */ React.createElement(Field, { label: "Doprava (Kč)" }, /* @__PURE__ */ React.createElement("input", { className: "field tnum", type: "number", min: "0", step: "any", inputMode: "decimal", value: f.shipping, onChange: set("shipping") })), /* @__PURE__ */ React.createElement(Field, { label: "Koupeno" }, /* @__PURE__ */ React.createElement("input", { className: "field", type: "date", value: f.boughtAt, onChange: set("boughtAt") })), f.status === "Prodáno" && /* @__PURE__ */ React.createElement(Field, { label: "Prodáno dne" }, /* @__PURE__ */ React.createElement("input", { className: "field", type: "date", value: f.soldAt, onChange: set("soldAt") }))), /* @__PURE__ */ React.createElement("details", { className: "card p-4 flex flex-col gap-3", style: { background: "var(--panel2)" }, open: !item || item.status !== "Prodáno" }, /* @__PURE__ */ React.createElement("summary", { className: "font-display font-semibold cursor-pointer" }, "Inzerát na Vinted a Facebook"), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-3 mt-3" }, /* @__PURE__ */ React.createElement(Field, { label: "Barva" }, /* @__PURE__ */ React.createElement("input", { className: "field", value: f.color, placeholder: "např. Šedá", onChange: set("color") })), /* @__PURE__ */ React.createElement(Field, { label: "Cena na Facebooku (Kč)" }, /* @__PURE__ */ React.createElement("input", { className: "field tnum", type: "number", min: "0", step: "any", inputMode: "decimal", value: f.listPrice, onChange: set("listPrice") })), /* @__PURE__ */ React.createElement(Field, { label: "Materiál" }, /* @__PURE__ */ React.createElement("input", { className: "field", value: f.material, placeholder: "např. bavlna", onChange: set("material") })), /* @__PURE__ */ React.createElement(Field, { label: "Střih" }, /* @__PURE__ */ React.createElement("input", { className: "field", value: f.fit, placeholder: "např. s kapucí", onChange: set("fit") }))), /* @__PURE__ */ React.createElement("div", { className: "mt-3" }, /* @__PURE__ */ React.createElement(Field, { label: "Stav oblečení" }, /* @__PURE__ */ React.createElement("select", { className: "field", value: f.condition, onChange: set("condition") }, /* @__PURE__ */ React.createElement("option", { value: "" }, "Neuvedeno"), CONDITIONS.map((s) => /* @__PURE__ */ React.createElement("option", { key: s }, s))))), /* @__PURE__ */ React.createElement("div", { className: "seg mt-4", role: "group", "aria-label": "Kam inzerát" }, [["vinted", "Vinted"], ["fb", "Facebook"]].map(([k, label]) => /* @__PURE__ */ React.createElement("button", { key: k, type: "button", "aria-pressed": platform === k, onClick: () => setPlatform(k) }, label, own[k] !== null && /* @__PURE__ */ React.createElement("span", { className: "text-muted" }, " (upraveno)")))), /* @__PURE__ */ React.createElement("div", { className: "mt-3 flex items-center justify-between gap-2" }, /* @__PURE__ */ React.createElement("span", { className: "text-sm text-muted" }, "Název"), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn", style: { padding: "4px 10px", fontSize: 13 }, onClick: () => copy("title", title) }, /* @__PURE__ */ React.createElement(Ico, { name: copied === "title" ? "Check" : "Copy", size: 13 }), copied === "title" ? "Zkopírováno" : "Kopírovat")), /* @__PURE__ */ React.createElement("p", { className: "field mt-1", style: { whiteSpace: "normal" } }, title), /* @__PURE__ */ React.createElement("div", { className: "mt-3 flex items-center justify-between gap-2" }, /* @__PURE__ */ React.createElement("span", { className: "text-sm text-muted" }, listingEdited ? "Popis (upravený ručně)" : "Popis (vytváří se z polí)"), /* @__PURE__ */ React.createElement("div", { className: "flex gap-2" }, listingEdited && /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn", style: { padding: "4px 10px", fontSize: 13 }, onClick: () => setOwn((o) => ({ ...o, [platform]: null })) }, /* @__PURE__ */ React.createElement(Ico, { name: "RotateCcw", size: 13 }), "Vytvořit znovu"), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn btn-primary", style: { padding: "4px 10px", fontSize: 13 }, onClick: () => copy("text", listing) }, /* @__PURE__ */ React.createElement(Ico, { name: copied === "text" ? "Check" : "Copy", size: 13 }), copied === "text" ? "Zkopírováno" : "Kopírovat"))), /* @__PURE__ */ React.createElement(
       "textarea",
       {
         className: "field mt-1",
@@ -569,11 +569,11 @@
         },
         style: { resize: "vertical", lineHeight: 1.45 }
       }
-    )), item && (confirmDel ? /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap items-center gap-3 text-sm" }, /* @__PURE__ */ React.createElement("span", null, "Smazat polo\u017Eku natrvalo?"), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn", style: { borderColor: "var(--danger)", color: "var(--danger)" }, disabled: !!busy, onClick: remove }, "Smazat"), /* @__PURE__ */ React.createElement("button", { type: "button", className: "text-muted underline underline-offset-2", onClick: () => setConfirmDel(false) }, "Nechat")) : /* @__PURE__ */ React.createElement("button", { type: "button", className: "self-start text-sm underline underline-offset-2", style: { color: "var(--danger)" }, onClick: () => setConfirmDel(true) }, "Smazat polo\u017Eku")), /* @__PURE__ */ React.createElement("div", { className: "border-t border-line pt-4 flex flex-col gap-2" }, error && /* @__PURE__ */ React.createElement("p", { role: "alert", className: "text-sm", style: { color: "var(--danger)" } }, error), /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-4" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "text-sm text-muted" }, "\u010Cist\xFD zisk"), /* @__PURE__ */ React.createElement("div", { className: "font-display text-xl font-bold tnum", style: { color: sale === null ? "var(--muted)" : toneColor(profit) } }, sale === null ? "Zat\xEDm bez prodeje" : czkSigned(profit))), /* @__PURE__ */ React.createElement("button", { type: "submit", className: "btn btn-primary", disabled: !!busy }, /* @__PURE__ */ React.createElement(Ico, { name: "Check", size: 15 }), busy || "Ulo\u017Eit")))));
+    )), item && (confirmDel ? /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap items-center gap-3 text-sm" }, /* @__PURE__ */ React.createElement("span", null, "Smazat položku natrvalo?"), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn", style: { borderColor: "var(--danger)", color: "var(--danger)" }, disabled: !!busy, onClick: remove }, "Smazat"), /* @__PURE__ */ React.createElement("button", { type: "button", className: "text-muted underline underline-offset-2", onClick: () => setConfirmDel(false) }, "Nechat")) : /* @__PURE__ */ React.createElement("button", { type: "button", className: "self-start text-sm underline underline-offset-2", style: { color: "var(--danger)" }, onClick: () => setConfirmDel(true) }, "Smazat položku")), /* @__PURE__ */ React.createElement("div", { className: "border-t border-line pt-4 flex flex-col gap-2" }, error && /* @__PURE__ */ React.createElement("p", { role: "alert", className: "text-sm", style: { color: "var(--danger)" } }, error), /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-4" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { className: "text-sm text-muted" }, "Čistý zisk"), /* @__PURE__ */ React.createElement("div", { className: "font-display text-xl font-bold tnum", style: { color: sale === null ? "var(--muted)" : toneColor(profit) } }, sale === null ? "Zatím bez prodeje" : czkSigned(profit))), /* @__PURE__ */ React.createElement("button", { type: "submit", className: "btn btn-primary", disabled: !!busy }, /* @__PURE__ */ React.createElement(Ico, { name: "Check", size: 15 }), busy || "Uložit")))));
   }
   const FILTERS = STATUSES;
-  const MONTHS = ["led", "\xFAno", "b\u0159e", "dub", "kv\u011B", "\u010Dvn", "\u010Dvc", "srp", "z\xE1\u0159", "\u0159\xEDj", "lis", "pro"];
-  const MONTHS_LONG = ["Leden", "\xDAnor", "B\u0159ezen", "Duben", "Kv\u011Bten", "\u010Cerven", "\u010Cervenec", "Srpen", "Z\xE1\u0159\xED", "\u0158\xEDjen", "Listopad", "Prosinec"];
+  const MONTHS = ["led", "úno", "bře", "dub", "kvě", "čvn", "čvc", "srp", "zář", "říj", "lis", "pro"];
+  const MONTHS_LONG = ["Leden", "Únor", "Březen", "Duben", "Květen", "Červen", "Červenec", "Srpen", "Září", "Říjen", "Listopad", "Prosinec"];
   function barPath(x, w, y0, y1) {
     const r = Math.min(4, w / 2, Math.abs(y1 - y0));
     if (y1 < y0)
@@ -581,7 +581,7 @@
     return `M${x},${y0}V${y1 - r}Q${x},${y1} ${x + r},${y1}H${x + w - r}Q${x + w},${y1} ${x + w},${y1 - r}V${y0}Z`;
   }
   function SalesChart({ items }) {
-    const sold = items.filter((i) => i.status === "Prod\xE1no");
+    const sold = items.filter((i) => i.status === "Prodáno");
     const dated = sold.filter((i) => i.sold_at);
     const undated = sold.length - dated.length;
     const months = useMemo(() => {
@@ -603,7 +603,7 @@
     }, [items]);
     const [sel, setSel] = useState(null);
     const active = months.find((m) => m.k === sel) || months[months.length - 1];
-    return /* @__PURE__ */ React.createElement("div", { className: "card p-4 mb-5" }, /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1" }, /* @__PURE__ */ React.createElement("h3", { className: "font-display font-semibold" }, "Prodeje po m\u011Bs\xEDc\xEDch"), active && /* @__PURE__ */ React.createElement("p", { className: "text-sm tnum", "aria-live": "polite" }, /* @__PURE__ */ React.createElement("span", { className: "text-muted" }, MONTHS_LONG[active.m], " ", active.y, ": "), active.count, " ks,", " ", /* @__PURE__ */ React.createElement("span", { className: "font-semibold" }, active.count ? czkSigned(active.profit) : "0 K\u010D"))), !months.length ? /* @__PURE__ */ React.createElement("p", { className: "text-sm text-muted mt-2" }, "Graf se za\u010Dne kreslit, a\u017E u prodan\xFDch v\u011Bc\xED bude datum prodeje. Nov\u011B se vypln\xED samo p\u0159i p\u0159epnut\xED na Prod\xE1no.") : /* @__PURE__ */ React.createElement(Bars, { months, active, onSelect: setSel }), undated > 0 && /* @__PURE__ */ React.createElement("p", { className: "text-xs text-muted mt-2" }, undated, " ", undated === 1 ? "star\u0161\xED prodej nem\xE1" : undated < 5 ? "star\u0161\xED prodeje nemaj\xED" : "star\u0161\xEDch prodej\u016F nem\xE1", " datum prodeje, do grafu se nepo\u010D\xEDt\xE1. Dopln\xED\u0161 ho v tabulce prodan\xFDch."));
+    return /* @__PURE__ */ React.createElement("div", { className: "card p-4 mb-5" }, /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1" }, /* @__PURE__ */ React.createElement("h3", { className: "font-display font-semibold" }, "Prodeje po měsících"), active && /* @__PURE__ */ React.createElement("p", { className: "text-sm tnum", "aria-live": "polite" }, /* @__PURE__ */ React.createElement("span", { className: "text-muted" }, MONTHS_LONG[active.m], " ", active.y, ": "), active.count, " ks,", " ", /* @__PURE__ */ React.createElement("span", { className: "font-semibold" }, active.count ? czkSigned(active.profit) : "0 Kč"))), !months.length ? /* @__PURE__ */ React.createElement("p", { className: "text-sm text-muted mt-2" }, "Graf se začne kreslit, až u prodaných věcí bude datum prodeje. Nově se vyplní samo při přepnutí na Prodáno.") : /* @__PURE__ */ React.createElement(Bars, { months, active, onSelect: setSel }), undated > 0 && /* @__PURE__ */ React.createElement("p", { className: "text-xs text-muted mt-2" }, undated, " ", undated === 1 ? "starší prodej nemá" : undated < 5 ? "starší prodeje nemají" : "starších prodejů nemá", " datum prodeje, do grafu se nepočítá. Doplníš ho v tabulce prodaných."));
   }
   function Bars({ months, active, onSelect }) {
     const box = useRef(null);
@@ -624,11 +624,11 @@
     const scale = (hasNeg && hasPos ? plotH / 2 : plotH) / max;
     const step = W / months.length;
     const bw = Math.max(6, Math.min(44, step * 0.56));
-    return /* @__PURE__ */ React.createElement("div", { ref: box, className: "w-full mt-3" }, /* @__PURE__ */ React.createElement("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, className: "block", role: "img", "aria-label": "Zisk podle m\u011Bs\xEDce prodeje" }, /* @__PURE__ */ React.createElement("line", { x1: "0", x2: W, y1: zero, y2: zero, stroke: "var(--line)", strokeWidth: "1" }), months.map((m, i) => {
+    return /* @__PURE__ */ React.createElement("div", { ref: box, className: "w-full mt-3" }, /* @__PURE__ */ React.createElement("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, className: "block", role: "img", "aria-label": "Zisk podle měsíce prodeje" }, /* @__PURE__ */ React.createElement("line", { x1: "0", x2: W, y1: zero, y2: zero, stroke: "var(--line)", strokeWidth: "1" }), months.map((m, i) => {
       const cx = i * step + step / 2;
       const y1 = zero - m.profit * scale;
       const on = active && active.k === m.k;
-      return /* @__PURE__ */ React.createElement("g", { key: m.k, onClick: () => onSelect(m.k), onMouseEnter: () => onSelect(m.k), style: { cursor: "pointer" } }, /* @__PURE__ */ React.createElement("title", null, `${MONTHS_LONG[m.m]} ${m.y}: ${m.count} ks, ${czkSigned(m.profit)}`), /* @__PURE__ */ React.createElement("rect", { x: i * step, y: "0", width: step, height: H, fill: on ? "rgba(255,255,255,.04)" : "transparent" }), m.count > 0 && Math.abs(y1 - zero) >= 1 && /* @__PURE__ */ React.createElement("path", { d: barPath(cx - bw / 2, bw, zero, y1), fill: m.profit >= 0 ? "var(--ok)" : "var(--danger)", opacity: on ? 1 : 0.8 }), m.count > 0 && Math.abs(y1 - zero) < 1 && /* @__PURE__ */ React.createElement("rect", { x: cx - bw / 2, y: zero - 1, width: bw, height: "2", fill: "var(--muted)" }), /* @__PURE__ */ React.createElement("text", { x: cx, y: H - 20, textAnchor: "middle", fontSize: "12", fill: on ? "var(--fg)" : "var(--muted)" }, MONTHS[m.m]), /* @__PURE__ */ React.createElement("text", { x: cx, y: H - 4, textAnchor: "middle", fontSize: "11", fill: "var(--muted)", className: "tnum" }, m.count ? `${m.count} ks` : "\u2013"));
+      return /* @__PURE__ */ React.createElement("g", { key: m.k, onClick: () => onSelect(m.k), onMouseEnter: () => onSelect(m.k), style: { cursor: "pointer" } }, /* @__PURE__ */ React.createElement("title", null, `${MONTHS_LONG[m.m]} ${m.y}: ${m.count} ks, ${czkSigned(m.profit)}`), /* @__PURE__ */ React.createElement("rect", { x: i * step, y: "0", width: step, height: H, fill: on ? "rgba(255,255,255,.04)" : "transparent" }), m.count > 0 && Math.abs(y1 - zero) >= 1 && /* @__PURE__ */ React.createElement("path", { d: barPath(cx - bw / 2, bw, zero, y1), fill: m.profit >= 0 ? "var(--ok)" : "var(--danger)", opacity: on ? 1 : 0.8 }), m.count > 0 && Math.abs(y1 - zero) < 1 && /* @__PURE__ */ React.createElement("rect", { x: cx - bw / 2, y: zero - 1, width: bw, height: "2", fill: "var(--muted)" }), /* @__PURE__ */ React.createElement("text", { x: cx, y: H - 20, textAnchor: "middle", fontSize: "12", fill: on ? "var(--fg)" : "var(--muted)" }, MONTHS[m.m]), /* @__PURE__ */ React.createElement("text", { x: cx, y: H - 4, textAnchor: "middle", fontSize: "11", fill: "var(--muted)", className: "tnum" }, m.count ? `${m.count} ks` : "–"));
     })));
   }
   function SoldTable({ items, onOpen }) {
@@ -637,9 +637,9 @@
     const total = round2(rows.reduce((s, i) => s + netProfit(i), 0));
     const shown = open ? rows : rows.slice(0, 8);
     if (!rows.length) return null;
-    return /* @__PURE__ */ React.createElement("div", { className: "mt-8" }, /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap items-baseline justify-between gap-2 mb-2" }, /* @__PURE__ */ React.createElement("h3", { className: "font-display text-lg font-semibold" }, "Prodan\xE9 p\u0159ed v\xEDc ne\u017E m\u011Bs\xEDcem"), /* @__PURE__ */ React.createElement("span", { className: "text-sm tnum text-muted" }, rows.length, " ks, ", /* @__PURE__ */ React.createElement("span", { style: { color: toneColor(total) } }, czkSigned(total)))), /* @__PURE__ */ React.createElement("div", { className: "card overflow-x-auto" }, /* @__PURE__ */ React.createElement("table", { className: "w-full text-sm tnum", style: { borderCollapse: "collapse" } }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", { className: "text-left text-muted", style: { borderBottom: "1px solid var(--line)" } }, /* @__PURE__ */ React.createElement("th", { className: "font-normal px-3 py-2" }, "Prod\xE1no"), /* @__PURE__ */ React.createElement("th", { className: "font-normal px-3 py-2" }, "V\u011Bc"), /* @__PURE__ */ React.createElement("th", { className: "font-normal px-3 py-2 text-right hidden sm:table-cell" }, "N\xE1kup"), /* @__PURE__ */ React.createElement("th", { className: "font-normal px-3 py-2 text-right hidden sm:table-cell" }, "Prodej"), /* @__PURE__ */ React.createElement("th", { className: "font-normal px-3 py-2 text-right hidden md:table-cell" }, "Promo + doprava"), /* @__PURE__ */ React.createElement("th", { className: "font-normal px-3 py-2 text-right" }, "Zisk"))), /* @__PURE__ */ React.createElement("tbody", null, shown.map((i) => {
+    return /* @__PURE__ */ React.createElement("div", { className: "mt-8" }, /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap items-baseline justify-between gap-2 mb-2" }, /* @__PURE__ */ React.createElement("h3", { className: "font-display text-lg font-semibold" }, "Prodané před víc než měsícem"), /* @__PURE__ */ React.createElement("span", { className: "text-sm tnum text-muted" }, rows.length, " ks, ", /* @__PURE__ */ React.createElement("span", { style: { color: toneColor(total) } }, czkSigned(total)))), /* @__PURE__ */ React.createElement("div", { className: "card overflow-x-auto" }, /* @__PURE__ */ React.createElement("table", { className: "w-full text-sm tnum", style: { borderCollapse: "collapse" } }, /* @__PURE__ */ React.createElement("thead", null, /* @__PURE__ */ React.createElement("tr", { className: "text-left text-muted", style: { borderBottom: "1px solid var(--line)" } }, /* @__PURE__ */ React.createElement("th", { className: "font-normal px-3 py-2" }, "Prodáno"), /* @__PURE__ */ React.createElement("th", { className: "font-normal px-3 py-2" }, "Věc"), /* @__PURE__ */ React.createElement("th", { className: "font-normal px-3 py-2 text-right hidden sm:table-cell" }, "Nákup"), /* @__PURE__ */ React.createElement("th", { className: "font-normal px-3 py-2 text-right hidden sm:table-cell" }, "Prodej"), /* @__PURE__ */ React.createElement("th", { className: "font-normal px-3 py-2 text-right hidden md:table-cell" }, "Promo + doprava"), /* @__PURE__ */ React.createElement("th", { className: "font-normal px-3 py-2 text-right" }, "Zisk"))), /* @__PURE__ */ React.createElement("tbody", null, shown.map((i) => {
       const p = netProfit(i);
-      const costs = (i.promo_channel === "\u017D\xE1dn\xE9" ? 0 : num(i.promo_amount) || 0) + (num(i.shipping) || 0);
+      const costs = (i.promo_channel === "Žádné" ? 0 : num(i.promo_amount) || 0) + (num(i.shipping) || 0);
       return /* @__PURE__ */ React.createElement(
         "tr",
         {
@@ -654,10 +654,10 @@
         /* @__PURE__ */ React.createElement("td", { className: "px-3 py-2", style: { minWidth: 140 } }, /* @__PURE__ */ React.createElement("div", { className: "font-semibold" }, i.brand, i.size ? ` (${i.size})` : ""), i.name && /* @__PURE__ */ React.createElement("div", { className: "text-muted text-xs" }, i.name)),
         /* @__PURE__ */ React.createElement("td", { className: "px-3 py-2 text-right whitespace-nowrap hidden sm:table-cell" }, czk(num(i.purchase_price) || 0)),
         /* @__PURE__ */ React.createElement("td", { className: "px-3 py-2 text-right whitespace-nowrap hidden sm:table-cell" }, czk(num(i.sale_price) || 0)),
-        /* @__PURE__ */ React.createElement("td", { className: "px-3 py-2 text-right whitespace-nowrap hidden md:table-cell text-muted" }, costs ? czk(costs) : "\u2014"),
+        /* @__PURE__ */ React.createElement("td", { className: "px-3 py-2 text-right whitespace-nowrap hidden md:table-cell text-muted" }, costs ? czk(costs) : "—"),
         /* @__PURE__ */ React.createElement("td", { className: "px-3 py-2 text-right whitespace-nowrap font-semibold", style: { color: toneColor(p) } }, czkSigned(p))
       );
-    })))), rows.length > 8 && /* @__PURE__ */ React.createElement("button", { type: "button", className: "text-sm text-muted underline underline-offset-2 mt-2", onClick: () => setOpen(!open) }, open ? "Zobrazit m\xE9n\u011B" : `Zobrazit v\u0161ech ${rows.length}`));
+    })))), rows.length > 8 && /* @__PURE__ */ React.createElement("button", { type: "button", className: "text-sm text-muted underline underline-offset-2 mt-2", onClick: () => setOpen(!open) }, open ? "Zobrazit méně" : `Zobrazit všech ${rows.length}`));
   }
   function ResellTab({ client, user, role, onLogin }) {
     const allowed = !!user && (role === "owner" || role === "member");
@@ -665,7 +665,7 @@
     const [form, setForm] = useState(null);
     const [filter, setFilterState] = useState(() => {
       const saved = store.get(FILTER_KEY);
-      return FILTERS.includes(saved) ? saved : "Inzerov\xE1no";
+      return FILTERS.includes(saved) ? saved : "Inzerováno";
     });
     const setFilter = (x) => {
       setFilterState(x);
@@ -687,20 +687,20 @@
       todo.forEach((i) => cleaning.current.add(i.id));
       (async () => {
         const { error: error2 } = await client.storage.from(BUCKET).remove(todo.map((i) => i.photo_path));
-        if (error2) return console.warn("\xDAklid fotek se nepovedl", error2);
+        if (error2) return console.warn("Úklid fotek se nepovedl", error2);
         const res = await client.from("resell_items").update({ photo_path: null }).in("id", todo.map((i) => i.id));
-        if (res.error) console.warn("\xDAklid fotek se nepovedl", res.error);
+        if (res.error) console.warn("Úklid fotek se nepovedl", res.error);
         reload();
       })();
     }, [items, allowed]);
     if (!client)
-      return /* @__PURE__ */ React.createElement("p", { className: "text-muted" }, "Resell tracker pot\u0159ebuje synchronizaci se Supabase. Dopl\u0148 config.js.");
+      return /* @__PURE__ */ React.createElement("p", { className: "text-muted" }, "Resell tracker potřebuje synchronizaci se Supabase. Doplň config.js.");
     if (!user)
-      return /* @__PURE__ */ React.createElement("div", { className: "card p-6 max-w-md flex flex-col gap-3 items-start" }, /* @__PURE__ */ React.createElement("p", null, "Tracker se ukazuje jen p\u0159ihl\xE1\u0161en\xFDm."), onLogin && /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn btn-primary", onClick: onLogin }, /* @__PURE__ */ React.createElement(Ico, { name: "LogIn", size: 15 }), "P\u0159ihl\xE1sit"));
-    if (role === "loading") return /* @__PURE__ */ React.createElement("p", { className: "text-muted" }, "Ov\u011B\u0159uji p\u0159\xEDstup\u2026");
+      return /* @__PURE__ */ React.createElement("div", { className: "card p-6 max-w-md flex flex-col gap-3 items-start" }, /* @__PURE__ */ React.createElement("p", null, "Tracker se ukazuje jen přihlášeným."), onLogin && /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn btn-primary", onClick: onLogin }, /* @__PURE__ */ React.createElement(Ico, { name: "LogIn", size: 15 }), "Přihlásit"));
+    if (role === "loading") return /* @__PURE__ */ React.createElement("p", { className: "text-muted" }, "Ověřuji přístup…");
     if (!allowed)
-      return /* @__PURE__ */ React.createElement("div", { className: "card p-6 max-w-md" }, /* @__PURE__ */ React.createElement("p", null, "Tenhle \xFA\u010Det k trackeru zat\xEDm nem\xE1 p\u0159\xEDstup."), /* @__PURE__ */ React.createElement("p", { className: "text-sm text-muted mt-1" }, "Robin ho mus\xED p\u0159idat v Supabase (skript 3-pridat-lucku.sql)."));
-    return /* @__PURE__ */ React.createElement("section", null, /* @__PURE__ */ React.createElement(Stats, { soldCount, totalProfit, inStock: all.length - soldCount }), all.length > 0 && /* @__PURE__ */ React.createElement(SalesChart, { items: all }), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap items-center justify-between gap-3 mb-4" }, /* @__PURE__ */ React.createElement("div", { className: "seg", role: "group", "aria-label": "Filtr podle stavu" }, FILTERS.map((x) => /* @__PURE__ */ React.createElement("button", { key: x, type: "button", "aria-pressed": filter === x, onClick: () => setFilter(x) }, x === "Prod\xE1no" ? "Prod\xE1no tento m\u011Bs\xEDc" : x, " ", /* @__PURE__ */ React.createElement("span", { className: "tnum text-muted" }, countFor(x))))), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn btn-primary", onClick: () => setForm({ item: null }) }, /* @__PURE__ */ React.createElement(Ico, { name: "Plus", size: 15 }), "P\u0159idat kus")), error && /* @__PURE__ */ React.createElement("p", { role: "alert", className: "text-sm mb-4", style: { color: "var(--accent)" } }, error), items === null && !error && /* @__PURE__ */ React.createElement("p", { className: "text-muted" }, "Na\u010D\xEDt\xE1m polo\u017Eky\u2026"), items && all.length === 0 && /* @__PURE__ */ React.createElement("div", { className: "card border-dashed p-6 text-center text-muted" }, "Sklad je pr\xE1zdn\xFD. P\u0159idej prvn\xED kus."), all.length > 0 && visible.length === 0 && /* @__PURE__ */ React.createElement("p", { className: "text-muted py-6 text-center" }, filter === "Prod\xE1no" ? `Za posledn\xEDch ${ARCHIVE_DAYS} dn\xED nic prodan\xE9ho. Star\u0161\xED prodeje jsou v tabulce n\xED\u017E.` : "V tomhle stavu te\u010F nic nem\xE1\u0161."), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3" }, visible.map((i) => /* @__PURE__ */ React.createElement(ItemCard, { key: i.id, item: i, client, onOpen: () => setForm({ item: i }) }))), /* @__PURE__ */ React.createElement(SoldTable, { items: archived, onOpen: (i) => setForm({ item: i }) }), form && /* @__PURE__ */ React.createElement(
+      return /* @__PURE__ */ React.createElement("div", { className: "card p-6 max-w-md" }, /* @__PURE__ */ React.createElement("p", null, "Tenhle účet k trackeru zatím nemá přístup."), /* @__PURE__ */ React.createElement("p", { className: "text-sm text-muted mt-1" }, "Robin ho musí přidat v Supabase (skript 3-pridat-lucku.sql)."));
+    return /* @__PURE__ */ React.createElement("section", null, /* @__PURE__ */ React.createElement(Stats, { soldCount, totalProfit, inStock: all.length - soldCount }), all.length > 0 && /* @__PURE__ */ React.createElement(SalesChart, { items: all }), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap items-center justify-between gap-3 mb-4" }, /* @__PURE__ */ React.createElement("div", { className: "seg", role: "group", "aria-label": "Filtr podle stavu" }, FILTERS.map((x) => /* @__PURE__ */ React.createElement("button", { key: x, type: "button", "aria-pressed": filter === x, onClick: () => setFilter(x) }, x === "Prodáno" ? "Prodáno tento měsíc" : x, " ", /* @__PURE__ */ React.createElement("span", { className: "tnum text-muted" }, countFor(x))))), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn btn-primary", onClick: () => setForm({ item: null }) }, /* @__PURE__ */ React.createElement(Ico, { name: "Plus", size: 15 }), "Přidat kus")), error && /* @__PURE__ */ React.createElement("p", { role: "alert", className: "text-sm mb-4", style: { color: "var(--accent)" } }, error), items === null && !error && /* @__PURE__ */ React.createElement("p", { className: "text-muted" }, "Načítám položky…"), items && all.length === 0 && /* @__PURE__ */ React.createElement("div", { className: "card border-dashed p-6 text-center text-muted" }, "Sklad je prázdný. Přidej první kus."), all.length > 0 && visible.length === 0 && /* @__PURE__ */ React.createElement("p", { className: "text-muted py-6 text-center" }, filter === "Prodáno" ? `Za posledních ${ARCHIVE_DAYS} dní nic prodaného. Starší prodeje jsou v tabulce níž.` : "V tomhle stavu teď nic nemáš."), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3" }, visible.map((i) => /* @__PURE__ */ React.createElement(ItemCard, { key: i.id, item: i, client, onOpen: () => setForm({ item: i }) }))), /* @__PURE__ */ React.createElement(SoldTable, { items: archived, onOpen: (i) => setForm({ item: i }) }), form && /* @__PURE__ */ React.createElement(
       ItemForm,
       {
         key: form.item ? form.item.id : "new",
@@ -733,20 +733,20 @@
       run(async () => {
         const { error } = await client.auth.signInWithPassword({ email: email.trim(), password: pw });
         if (error)
-          setMsg(/confirm/i.test(error.message) ? "Nejd\u0159\xEDv potvr\u010F e\u2011mail p\u0159es odkaz, kter\xFD ti p\u0159i\u0161el." : "P\u0159ihl\xE1\u0161en\xED se nepovedlo. Zkontroluj e\u2011mail a heslo.");
+          setMsg(/confirm/i.test(error.message) ? "Nejdřív potvrď e‑mail přes odkaz, který ti přišel." : "Přihlášení se nepovedlo. Zkontroluj e‑mail a heslo.");
       });
     };
     const signUp = () => run(async () => {
-      if (pw.length < 8) return setMsg("Heslo mus\xED m\xEDt aspo\u0148 8 znak\u016F.");
+      if (pw.length < 8) return setMsg("Heslo musí mít aspoň 8 znaků.");
       const { data, error } = await client.auth.signUp({
         email: email.trim(),
         password: pw,
         options: { emailRedirectTo: location.origin + location.pathname }
       });
-      if (error) return setMsg("\xDA\u010Det se nepoda\u0159ilo vytvo\u0159it: " + error.message);
-      setMsg(data.session ? "\xDA\u010Det je hotov\xFD. Te\u010F ti Robin mus\xED d\xE1t p\u0159\xEDstup." : "P\u0159i\u0161el ti e\u2011mail. Potvr\u010F ho a pak se p\u0159ihlas.");
+      if (error) return setMsg("Účet se nepodařilo vytvořit: " + error.message);
+      setMsg(data.session ? "Účet je hotový. Teď ti Robin musí dát přístup." : "Přišel ti e‑mail. Potvrď ho a pak se přihlas.");
     });
-    return /* @__PURE__ */ React.createElement("form", { onSubmit: signIn, className: "card p-5 max-w-sm w-full flex flex-col gap-3 text-sm" }, /* @__PURE__ */ React.createElement("h1", { className: "font-display text-2xl font-bold" }, "Resell ", /* @__PURE__ */ React.createElement("span", { className: "text-accent" }, "tracker")), /* @__PURE__ */ React.createElement(Field, { label: "E\u2011mail" }, /* @__PURE__ */ React.createElement("input", { className: "field", type: "email", autoComplete: "email", value: email, onChange: (e) => setEmail(e.target.value), required: true })), /* @__PURE__ */ React.createElement(Field, { label: "Heslo" }, /* @__PURE__ */ React.createElement("input", { className: "field", type: "password", autoComplete: "current-password", value: pw, onChange: (e) => setPw(e.target.value), required: true })), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-2" }, /* @__PURE__ */ React.createElement("button", { type: "submit", className: "btn btn-primary", disabled: busy }, /* @__PURE__ */ React.createElement(Ico, { name: "LogIn", size: 15 }), "P\u0159ihl\xE1sit"), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn", disabled: busy || !email || !pw, onClick: signUp }, "Vytvo\u0159it \xFA\u010Det")), msg && /* @__PURE__ */ React.createElement("p", { style: { color: "var(--accent)" } }, msg));
+    return /* @__PURE__ */ React.createElement("form", { onSubmit: signIn, className: "card p-5 max-w-sm w-full flex flex-col gap-3 text-sm" }, /* @__PURE__ */ React.createElement("h1", { className: "serif text-[34px] leading-none" }, "Resell"), /* @__PURE__ */ React.createElement(Field, { label: "E‑mail" }, /* @__PURE__ */ React.createElement("input", { className: "field", type: "email", autoComplete: "email", value: email, onChange: (e) => setEmail(e.target.value), required: true })), /* @__PURE__ */ React.createElement(Field, { label: "Heslo" }, /* @__PURE__ */ React.createElement("input", { className: "field", type: "password", autoComplete: "current-password", value: pw, onChange: (e) => setPw(e.target.value), required: true })), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-2" }, /* @__PURE__ */ React.createElement("button", { type: "submit", className: "btn btn-primary", disabled: busy }, /* @__PURE__ */ React.createElement(Ico, { name: "LogIn", size: 15 }), "Přihlásit"), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn", disabled: busy || !email || !pw, onClick: signUp }, "Vytvořit účet")), msg && /* @__PURE__ */ React.createElement("p", { style: { color: "var(--accent)" } }, msg));
   }
   function StandaloneApp() {
     const cfg = window.RP_CONFIG || {};
@@ -764,7 +764,7 @@
     if (user === void 0) return null;
     if (!user)
       return /* @__PURE__ */ React.createElement("main", { className: "gutter min-h-screen grid place-items-center py-10" }, /* @__PURE__ */ React.createElement(LoginCard, { client }));
-    return /* @__PURE__ */ React.createElement("main", { className: "gutter", style: { paddingBlock: "16px 64px" } }, /* @__PURE__ */ React.createElement("div", { className: "max-w-6xl mx-auto" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-3 mb-1" }, /* @__PURE__ */ React.createElement("h1", { className: "font-display text-2xl font-bold" }, "Resell ", /* @__PURE__ */ React.createElement("span", { className: "text-accent" }, "tracker")), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn", onClick: () => client.auth.signOut() }, /* @__PURE__ */ React.createElement(Ico, { name: "LogOut", size: 14 }), "Odhl\xE1sit")), /* @__PURE__ */ React.createElement(ResellTab, { client, user, role })));
+    return /* @__PURE__ */ React.createElement("main", { className: "gutter", style: { paddingBlock: "calc(16px + env(safe-area-inset-top, 0px)) 64px", background: "var(--bg)", minHeight: "100dvh" } }, /* @__PURE__ */ React.createElement("div", { className: "max-w-6xl mx-auto" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-3 mb-1" }, /* @__PURE__ */ React.createElement("div", { className: "mark", style: { padding: 0 } }, /* @__PURE__ */ React.createElement("span", { className: "mark-glyph", "aria-hidden": "true" }, "RP"), /* @__PURE__ */ React.createElement("h1", { className: "mark-name", style: { fontSize: 17 } }, "Resell")), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn", onClick: () => client.auth.signOut() }, /* @__PURE__ */ React.createElement(Ico, { name: "LogOut", size: 14 }), "Odhlásit")), /* @__PURE__ */ React.createElement(ResellTab, { client, user, role })));
   }
   window.RPResell = { ResellTab, StandaloneApp, useRole, netProfit, summarize };
 })();
