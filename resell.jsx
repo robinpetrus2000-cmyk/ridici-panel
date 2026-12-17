@@ -1260,7 +1260,7 @@ function StandaloneApp() {
       <div className="max-w-6xl mx-auto">
         <div className="flex items-center justify-between gap-3 mb-1">
           <div className="mark" style={{ padding: 0 }}>
-            <span className="mark-glyph" aria-hidden="true">RP</span>
+            <span className="mark-glyph" aria-hidden="true">R</span>
             <h1 className="mark-name" style={{ fontSize: 17 }}>Resell</h1>
           </div>
           <button type="button" className="btn" onClick={() => client.auth.signOut()}>

@@ -1,9 +1,13 @@
 /* Řídicí panel R.P. – společný vzhled pro index.html i resell.html.
    Styl: klidná pracovní plocha. Bílý list na teple šedém rámu, tonální panely bez stínů,
-   jediná barva dat je hluboká tyrkysová (--accent). Písmo Instrument Sans, nadpisy stránek Instrument Serif.
+   jediná barva dat je hluboká tyrkysová (--accent). Písmo Instrument Sans, nadpisy stránek a velká čísla Newsreader (proměnná --display).
    Světlý a tmavý režim se řídí systémem; dá se přepnout v Účtu (html[data-theme]). */
 
 :root {
+  /* Písmo nadpisů a velkých čísel – jedno místo, kde se mění */
+  --display: "Newsreader", Georgia, serif;
+  --display-weight: 500;
+  --display-track: -0.02em;
   --frame: #f1f1ef;      /* postranní panel a rám */
   --bg: #ffffff;         /* list se stránkou */
   --panel: #f5f5f3;      /* karty = tonální panely */
@@ -64,7 +68,7 @@ body {
   font-feature-settings: "ss01" off;
 }
 h1, h2, h3 { text-wrap: balance; }
-.serif { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; letter-spacing: -0.01em; }
+.serif { font-family: var(--display); font-weight: var(--display-weight); letter-spacing: var(--display-track); }
 .font-bold { font-weight: 600 !important; }
 .tnum, .font-mono, .num { font-variant-numeric: tabular-nums; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; }
@@ -114,10 +118,13 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
   .page { padding: 40px 40px 72px; }
 }
 .mark { display: flex; align-items: center; gap: 10px; padding: 0 8px; color: var(--fg); }
+/* Značka „R.“ – stejná jako ikona na ploše */
 .mark-glyph {
-  width: 30px; height: 30px; border-radius: 9px; background: var(--accent); color: var(--accent-ink);
-  display: grid; place-items: center; font-family: "Instrument Serif", Georgia, serif; font-size: 19px; line-height: 1; flex: none;
+  position: relative; width: 30px; height: 30px; border-radius: 8px; background: var(--bg); color: var(--fg);
+  box-shadow: inset 0 0 0 1px var(--line); display: grid; place-items: center; padding-right: 5px;
+  font-family: var(--display); font-weight: var(--display-weight); font-size: 20px; line-height: 1; flex: none;
 }
+.mark-glyph::after { content: ""; position: absolute; right: 6px; bottom: 8px; width: 5px; height: 5px; border-radius: 99px; background: var(--accent); }
 .mark-name { font-weight: 600; font-size: 14px; line-height: 1.15; }
 .mark-sub { font-size: 12px; color: var(--muted); }
 .nav { display: flex; flex-direction: column; gap: 2px; }
@@ -132,7 +139,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 
 /* ---------- nadpis stránky ---------- */
 .ptitle { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; padding-bottom: 4px; }
-.ptitle h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 30px; line-height: 1.05; letter-spacing: -0.015em; margin: 0; }
+.ptitle h1 { font-family: var(--display); font-weight: var(--display-weight); font-size: 30px; line-height: 1.05; letter-spacing: var(--display-track); margin: 0; }
 .ptitle .sub { color: var(--muted); font-size: 15px; margin-top: 8px; max-width: 62ch; }
 .ptitle .sub b { color: var(--fg); font-weight: 600; }
 .ptitle h1.greet { font-size: 34px; }
@@ -242,8 +249,8 @@ details[open] > summary .chev { transform: rotate(90deg); }
 .dot { width: 8px; height: 8px; border-radius: 99px; display: inline-block; flex: none; }
 
 /* ---------- odpočty ---------- */
-.cd-big { font-family: "Instrument Serif", Georgia, serif; font-size: 44px; line-height: .9; font-variant-numeric: tabular-nums lining-nums; }
-.cd-word { font-family: "Instrument Serif", Georgia, serif; font-size: 30px; line-height: .9; }
+.cd-big { font-family: var(--display); font-weight: var(--display-weight); letter-spacing: var(--display-track); font-size: 44px; line-height: .9; font-variant-numeric: tabular-nums lining-nums; }
+.cd-word { font-family: var(--display); font-weight: var(--display-weight); letter-spacing: var(--display-track); font-size: 30px; line-height: .9; }
 
 /* ---------- dva týdny ---------- */
 .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }

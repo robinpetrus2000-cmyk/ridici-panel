@@ -24,6 +24,7 @@ const KEY = "rpdash.v1.",
     "watchers",
     "notifSettings",
     "health",
+    "earn",
   ],
   Sync = (() => {
     const ls = {
@@ -3491,9 +3492,238 @@ function NotifTab(p) {
     React.createElement(CalendarCard, { icsUrl: p.icsUrl, setIcsUrl: p.setIcsUrl, g }),
   );
 }
+// ---------- výdělky ----------
+// Data (klíč „earn“): { rate, entries: [{ id, date, hours, rate, amount, note }], months: { "2026-11": { total, hours, n } } }
+// Záznamy zůstávají jen v aktuálním měsíci. Jakmile začne nový měsíc, starší záznamy se sečtou do „months“ a zůstane z nich jen sloupec v grafu.
+const MONTHS_CS = ["leden", "únor", "březen", "duben", "květen", "červen", "červenec", "srpen", "září", "říjen", "listopad", "prosinec"],
+  MONTHS_SHORT = ["led", "úno", "bře", "dub", "kvě", "čvn", "čvc", "srp", "zář", "říj", "lis", "pro"],
+  EARN_INIT = { rate: 200, entries: [], months: {} },
+  ym = (iso) => iso.slice(0, 7),
+  ymAdd = (m, n) => {
+    const [y, mo] = m.split("-").map(Number),
+      d = new Date(y, mo - 1 + n, 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  },
+  hoursTxt = (h) => (Math.round(h * 100) / 100).toLocaleString("cs-CZ") + " h",
+  kcShort = (n) => (n >= 1e4 ? (Math.round(n / 100) / 10).toLocaleString("cs-CZ") + " tis." : kc(Math.round(n)));
+function rollEarn(e) {
+  const cur = ym(TODAY),
+    old = (e.entries || []).filter((x) => ym(x.date) < cur);
+  if (!old.length) return null;
+  const months = { ...(e.months || {}) };
+  old.forEach((x) => {
+    const m = ym(x.date),
+      o = months[m] || { total: 0, hours: 0, n: 0 };
+    months[m] = { total: o.total + (Number(x.amount) || 0), hours: o.hours + (Number(x.hours) || 0), n: o.n + 1 };
+  });
+  return { ...e, months, entries: e.entries.filter((x) => ym(x.date) >= cur) };
+}
+function EarnChart({ months, cur, curTotal }) {
+  const keys = Array.from({ length: 12 }, (_, i) => ymAdd(cur, i - 11)),
+    vals = keys.map((k) => (k === cur ? curTotal : (months[k] || {}).total || 0)),
+    max = Math.max(...vals, 1),
+    firstData = vals.findIndex((v) => v > 0),
+    shown = firstData < 0 ? keys.slice(-6) : keys.slice(Math.min(firstData, 6)),
+    sv = shown.map((k) => vals[keys.indexOf(k)]);
+  return (
+    <div className="card p-5">
+      <div className="flex items-end gap-1.5 sm:gap-3" style={{ height: 180 }} role="img" aria-label={"Výdělky po měsících: " + shown.map((k, i) => `${MONTHS_CS[+k.slice(5) - 1]} ${kc(sv[i])}`).join(", ")}>
+        {shown.map((k, i) => {
+          const v = sv[i],
+            isCur = k === cur;
+          return (
+            <div key={k} className="flex-1 min-w-0 h-full flex flex-col justify-end items-center gap-1.5" title={`${MONTHS_CS[+k.slice(5) - 1]} ${k.slice(0, 4)}: ${kc(v)}`}>
+              <span className="text-[11.5px] tnum text-muted whitespace-nowrap">{v ? kcShort(v).replace(" Kč", "") : ""}</span>
+              <div
+                className="w-full max-w-[44px] rounded-t-md rounded-b-sm"
+                style={{ height: `${Math.max(v ? 3 : 0, (v / max) * 128)}px`, background: isCur ? "var(--accent)" : "var(--teal)", opacity: isCur ? 1 : 0.85 }}
+              />
+            </div>
+          );
+        })}
+      </div>
+      <div className="flex gap-1.5 sm:gap-3 mt-2 pt-2 border-t border-line">
+        {shown.map((k) => (
+          <div key={k} className={"flex-1 min-w-0 text-center text-[12px] " + (k === cur ? "font-semibold" : "text-muted")}>
+            {MONTHS_SHORT[+k.slice(5) - 1]}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+function EarnTab({ earn, setEarn }) {
+  const e = { ...EARN_INIT, ...(earn || {}) },
+    cur = ym(TODAY),
+    [mode, setMode] = useState("hours"),
+    [f, setF] = useState(() => ({ date: TODAY, hours: "", rate: String(e.rate || 200), amount: "", note: "" }));
+  useEffect(() => {
+    const r = rollEarn(e);
+    r && setEarn(r);
+  }, [earn]);
+  const entries = (e.entries || []).filter((x) => ym(x.date) === cur).sort((a, b) => b.date.localeCompare(a.date) || (b.ts || 0) - (a.ts || 0)),
+    total = entries.reduce((s2, x) => s2 + (Number(x.amount) || 0), 0),
+    hours = entries.reduce((s2, x) => s2 + (Number(x.hours) || 0), 0),
+    hourEarn = entries.filter((x) => x.hours).reduce((s2, x) => s2 + (Number(x.amount) || 0), 0),
+    avg = hours ? Math.round(hourEarn / hours) : 0,
+    prev = (e.months || {})[ymAdd(cur, -1)],
+    year = Object.entries(e.months || {})
+      .filter(([k]) => k.slice(0, 4) === cur.slice(0, 4))
+      .reduce((s2, [, v]) => s2 + v.total, 0) + total,
+    num = (v) => Number(String(v).replace(",", ".")) || 0,
+    preview = mode === "hours" ? Math.round(num(f.hours) * num(f.rate)) : Math.round(num(f.amount)),
+    notes = [...new Set((e.entries || []).map((x) => x.note).filter(Boolean))].slice(0, 12),
+    valid = f.date && preview > 0,
+    add = (ev) => {
+      ev.preventDefault();
+      if (!valid) return;
+      const item =
+        mode === "hours"
+          ? { id: uid(), ts: Date.now(), date: f.date, hours: num(f.hours), rate: num(f.rate), amount: preview, note: f.note.trim() }
+          : { id: uid(), ts: Date.now(), date: f.date, amount: preview, note: f.note.trim() };
+      setEarn({ ...e, rate: mode === "hours" ? num(f.rate) : e.rate, entries: [...(e.entries || []), item] });
+      setF({ ...f, hours: "", amount: "", note: "" });
+      ym(f.date) < cur && toast("Záznam je z minulého měsíce, přičetl jsem ho do grafu.");
+    },
+    delEntry = (x) =>
+      del(
+        { what: "záznam", name: (x.note || "Výdělek") + " · " + kc(x.amount) },
+        () => setEarn((p) => ({ ...EARN_INIT, ...p, entries: (p.entries || []).filter((y) => y.id !== x.id) })),
+        () => setEarn((p) => ({ ...EARN_INIT, ...p, entries: [...(p.entries || []), x] })),
+      ),
+    mName = MONTHS_CS[+cur.slice(5) - 1];
+  return (
+    <div className="flex flex-col gap-8">
+      <PageTitle
+        title="Výdělky"
+        sub={
+          entries.length ? (
+            <>
+              {mName[0].toUpperCase() + mName.slice(1)}: <b className="tnum">{kc(total)}</b>
+              {hours > 0 && (
+                <>
+                  {" "}
+                  za {hoursTxt(hours)} · průměr <b className="tnum">{kc(avg)}/h</b>
+                </>
+              )}
+            </>
+          ) : (
+            `V ${mName === "leden" ? "lednu" : "tomhle měsíci"} zatím nic. Zapiš první odpracovaný den.`
+          )
+        }
+      />
+      <div className="card strip">
+        {[
+          ["Tento měsíc", kc(total), entries.length + " " + plural(entries.length, "záznam", "záznamy", "záznamů"), !0],
+          ["Odpracováno", hoursTxt(hours), avg ? `průměr ${kc(avg)}/h` : "zatím bez hodin"],
+          ["Minulý měsíc", prev ? kc(prev.total) : "—", prev && prev.hours ? hoursTxt(prev.hours) : MONTHS_CS[+ymAdd(cur, -1).slice(5) - 1]],
+          [`Letos (${cur.slice(0, 4)})`, kc(year), "včetně tohoto měsíce"],
+        ].map(([l, v, h, hi]) => (
+          <div key={l} className="min-w-0">
+            <div className="label">{l}</div>
+            <div className="v break-words" style={hi ? { color: "var(--accent)" } : null}>
+              {v}
+            </div>
+            <div className="h">{h}</div>
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-8 lg:grid-cols-[340px_minmax(0,1fr)] items-start">
+        <Composer label="Zapsat výdělek">
+          <form onSubmit={add} className="card p-5 flex flex-col gap-4">
+            <Seg
+              value={mode}
+              onChange={setMode}
+              options={[
+                { id: "hours", label: "Za hodiny" },
+                { id: "amount", label: "Pevná částka" },
+              ]}
+            />
+            <label className="flex flex-col gap-1">
+              <span className="label">Datum</span>
+              <input id="earn-date" type="date" className="field" value={f.date} onChange={(x) => setF({ ...f, date: x.target.value })} />
+            </label>
+            {mode === "hours" ? (
+              <div className="grid grid-cols-2 gap-3">
+                <label className="flex flex-col gap-1 min-w-0">
+                  <span className="label">Hodiny</span>
+                  <input id="earn-hours" type="number" inputMode="decimal" min="0" step="0.25" className="field tnum" placeholder="8" value={f.hours} onChange={(x) => setF({ ...f, hours: x.target.value })} />
+                </label>
+                <label className="flex flex-col gap-1 min-w-0">
+                  <span className="label">Sazba (Kč/h)</span>
+                  <input id="earn-rate" type="number" inputMode="decimal" min="0" className="field tnum" value={f.rate} onChange={(x) => setF({ ...f, rate: x.target.value })} />
+                </label>
+              </div>
+            ) : (
+              <label className="flex flex-col gap-1">
+                <span className="label">Částka (Kč)</span>
+                <input id="earn-amount" type="number" inputMode="decimal" min="0" className="field tnum" placeholder="třeba 3500" value={f.amount} onChange={(x) => setF({ ...f, amount: x.target.value })} />
+              </label>
+            )}
+            <label className="flex flex-col gap-1">
+              <span className="label">Co to bylo</span>
+              <input id="earn-note" className="field" list="earn-notes" placeholder="třeba LPP drony – nálet skladu" value={f.note} onChange={(x) => setF({ ...f, note: x.target.value })} />
+              <datalist id="earn-notes">
+                {notes.map((n) => (
+                  <option key={n} value={n} />
+                ))}
+              </datalist>
+            </label>
+            <div className="flex items-center justify-between gap-3 pt-1">
+              <span className="tnum">
+                <span className="label block">Vyděláno</span>
+                <span className="text-[22px]">{kc(preview)}</span>
+              </span>
+              <button className="btn btn-primary" style={{ height: 44 }} type="submit" disabled={!valid}>
+                <Icon name="Plus" size={15} />
+                Zapsat
+              </button>
+            </div>
+          </form>
+        </Composer>
+        <div className="flex flex-col gap-8 min-w-0">
+          <section>
+            <SectionHead title={`Záznamy – ${mName}`}>
+              <span className="label tnum">{kc(total)}</span>
+            </SectionHead>
+            {entries.length === 0 ? (
+              <Empty>Tady se objeví každý zapsaný den. Na konci měsíce se záznamy sečtou do grafu níž.</Empty>
+            ) : (
+              <div className="card list">
+                {entries.map((x) => (
+                  <div key={x.id} className="row flex items-center gap-3">
+                    <div className="w-[56px] flex-none text-[15px] font-medium tnum leading-tight whitespace-nowrap">
+                      {parse(x.date).getDate()}. {parse(x.date).getMonth() + 1}.
+                      <div className="text-[12px] text-muted font-normal">{parse(x.date).toLocaleDateString("cs-CZ", { weekday: "short" })}</div>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-medium break-words">{x.note || "Bez popisu"}</div>
+                      <div className="text-[13px] text-muted tnum">{x.hours ? `${hoursTxt(x.hours)} × ${kc(x.rate)}` : "pevná částka"}</div>
+                    </div>
+                    <div className="tnum text-[15.5px] font-medium text-right whitespace-nowrap">{kc(x.amount)}</div>
+                    <span className="-mr-2">
+                      <DelBtn label={"Smazat záznam " + (x.note || "") + " " + kc(x.amount)} onClick={() => delEntry(x)} />
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+          <section>
+            <SectionHead title="Po měsících">
+              <span className="label">starší měsíce jen jako součet</span>
+            </SectionHead>
+            <EarnChart months={e.months || {}} cur={cur} curTotal={total} />
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
 const TABS = [
   { id: "plan", label: "Časová osa", short: "Osa", icon: "CalendarDays" },
   { id: "todo", label: "Co teď dělat", short: "Úkoly", icon: "ListTodo" },
+  { id: "earn", label: "Výdělky", short: "Výdělky", icon: "Wallet" },
   { id: "shop", label: "Nákupy", short: "Nákupy", icon: "ShoppingBag" },
   { id: "bucket", label: "Bucket list", short: "Cíle", icon: "Target" },
   { id: "notif", label: "Připomínky", short: "Připomínky", icon: "Bell" },
@@ -3503,7 +3733,7 @@ function Mark({ sub }) {
   return (
     <div className="mark">
       <span className="mark-glyph" aria-hidden="true">
-        RP
+        R
       </span>
       <span className="min-w-0">
         <span className="mark-name block">Řídicí panel</span>
@@ -3533,6 +3763,7 @@ function App() {
     [shop, setShop] = usePersist("shop", SEED_SHOP),
     [subs, setSubs] = usePersist("subs", []),
     [reminders, setReminders] = usePersist("reminders", []),
+    [earn, setEarn] = usePersist("earn", EARN_INIT),
     [people, setPeople] = usePersist("people", []),
     [watchers, setWatchers] = usePersist("watchers", []),
     [ns, setNs] = usePersist("notifSettings", DEFAULT_NS),
@@ -3588,12 +3819,18 @@ function App() {
       todo: tasks.filter((t) => !t.done && t.due && diffDays(t.due) <= 0).length,
     },
     _typing = useTypingClass(),
+    [more, setMore] = useState(!1),
     navTabs = TABS.filter((t) => !rsLoading && (limited ? t.id === "resell" : t.id !== "resell" || canResell)),
     go = (id) => {
       setTab(id);
       window.scrollTo(0, 0);
     };
-  const navLabel = limited ? "Resell" : "Robin Petrus";
+  const navLabel = limited ? "Resell" : "Robin Petrus",
+    // Na iPhonu se do spodní lišty vejde 5 položek: 4 nejpoužívanější + „Více“.
+    PRIMARY = ["plan", "todo", "earn", "shop"],
+    over = navTabs.length > 5,
+    barTabs = over ? navTabs.filter((t) => PRIMARY.includes(t.id)) : navTabs,
+    moreTabs = over ? navTabs.filter((t) => !PRIMARY.includes(t.id)) : [];
   return (
     <div className="shell">
       <aside className="side" aria-label="Navigace">
@@ -3626,6 +3863,7 @@ function App() {
         <div className="page gutter">
           {tab === "plan" && <PlanTab events={events} setEvents={setEvents} tests={tests} setTests={setTests} tasks={tasks} />}
           {tab === "todo" && <TodoTab tasks={tasks} setTasks={setTasks} />}
+          {tab === "earn" && <EarnTab earn={earn} setEarn={setEarn} />}
           {tab === "shop" && <ShopTab shop={shop} setShop={setShop} subs={subs} setSubs={setSubs} />}
           {tab === "bucket" && <BucketTab goals={goals} setGoals={setGoals} />}
           {tab === "resell" && (
@@ -3655,7 +3893,7 @@ function App() {
       </main>
       {!limited && navTabs.length > 1 && (
         <nav className="tabbar" aria-label="Záložky">
-          {navTabs.map((t) => (
+          {barTabs.map((t) => (
             <button key={t.id} type="button" aria-current={tab === t.id ? "page" : void 0} onClick={() => go(t.id)}>
               <span className="tb-ico">
                 <Icon name={t.icon} size={19} />
@@ -3664,7 +3902,39 @@ function App() {
               {counts[t.id] > 0 && <span className="tb-badge">{counts[t.id]}</span>}
             </button>
           ))}
+          {moreTabs.length > 0 && (
+            <button type="button" aria-current={moreTabs.some((t) => t.id === tab) ? "page" : void 0} aria-expanded={more} onClick={() => setMore(!more)}>
+              <span className="tb-ico">
+                <Icon name="LayoutGrid" size={19} />
+              </span>
+              {moreTabs.find((t) => t.id === tab)?.short || "Více"}
+            </button>
+          )}
         </nav>
+      )}
+      {more && (
+        <div className="scrim" onClick={() => setMore(!1)}>
+          <div className="dialog" style={{ padding: 10, marginBottom: 64 }} role="dialog" aria-label="Další záložky" onClick={(e) => e.stopPropagation()}>
+            <div className="flex flex-col">
+              {moreTabs.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={"flex items-center gap-3 rounded-2xl px-4 text-left text-[16px] font-medium " + (tab === t.id ? "bg-panel2" : "")}
+                  style={{ height: 54 }}
+                  onClick={() => {
+                    setMore(!1);
+                    go(t.id);
+                  }}
+                >
+                  <Icon name={t.icon} size={19} />
+                  {t.label}
+                  {counts[t.id] > 0 && <span className="ml-auto label tnum">{counts[t.id]}</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
       )}
       <ToastHost />
       <ConfirmHost />
