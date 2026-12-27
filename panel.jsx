@@ -3555,8 +3555,19 @@ function EarnChart({ months, cur, curTotal }) {
 function EarnTab({ earn, setEarn }) {
   const e = { ...EARN_INIT, ...(earn || {}) },
     cur = ym(TODAY),
-    [mode, setMode] = useState("hours"),
-    [f, setF] = useState(() => ({ date: TODAY, hours: "", rate: String(e.rate || 200), amount: "", note: "" }));
+    [mode, setMode] = useState(() => {
+      try {
+        return JSON.parse(localStorage.getItem(KEY + "earnMode")) || "range";
+      } catch {
+        return "range";
+      }
+    }),
+    [f, setF] = useState(() => ({ date: TODAY, from: "08:00", to: "16:00", pause: "", hours: "", rate: String(e.rate || 200), amount: "", note: "" }));
+  useEffect(() => {
+    try {
+      localStorage.setItem(KEY + "earnMode", JSON.stringify(mode));
+    } catch {}
+  }, [mode]);
   useEffect(() => {
     const r = rollEarn(e);
     r && setEarn(r);
@@ -3571,17 +3582,30 @@ function EarnTab({ earn, setEarn }) {
       .filter(([k]) => k.slice(0, 4) === cur.slice(0, 4))
       .reduce((s2, [, v]) => s2 + v.total, 0) + total,
     num = (v) => Number(String(v).replace(",", ".")) || 0,
-    preview = mode === "hours" ? Math.round(num(f.hours) * num(f.rate)) : Math.round(num(f.amount)),
+    // Od–do: přes půlnoc se počítá do dalšího dne (22:00–06:00 = 8 h), pauza v minutách se odečte.
+    rangeH = (() => {
+      const m = (t) => (/^\d{1,2}:\d{2}$/.test(t || "") ? +t.split(":")[0] * 60 + +t.split(":")[1] : null),
+        a = m(f.from),
+        b = m(f.to);
+      if (a === null || b === null || a === b) return 0;
+      const mins = (b > a ? b - a : b + 1440 - a) - num(f.pause);
+      return mins > 0 ? Math.round((mins / 60) * 100) / 100 : 0;
+    })(),
+    workH = mode === "range" ? rangeH : num(f.hours),
+    preview = mode === "amount" ? Math.round(num(f.amount)) : Math.round(workH * num(f.rate)),
     notes = [...new Set((e.entries || []).map((x) => x.note).filter(Boolean))].slice(0, 12),
     valid = f.date && preview > 0,
     add = (ev) => {
       ev.preventDefault();
       if (!valid) return;
-      const item =
-        mode === "hours"
-          ? { id: uid(), ts: Date.now(), date: f.date, hours: num(f.hours), rate: num(f.rate), amount: preview, note: f.note.trim() }
-          : { id: uid(), ts: Date.now(), date: f.date, amount: preview, note: f.note.trim() };
-      setEarn({ ...e, rate: mode === "hours" ? num(f.rate) : e.rate, entries: [...(e.entries || []), item] });
+      const base = { id: uid(), ts: Date.now(), date: f.date, amount: preview, note: f.note.trim() },
+        item =
+          mode === "amount"
+            ? base
+            : mode === "range"
+              ? { ...base, from: f.from, to: f.to, pause: num(f.pause) || void 0, hours: rangeH, rate: num(f.rate) }
+              : { ...base, hours: num(f.hours), rate: num(f.rate) };
+      setEarn({ ...e, rate: mode === "amount" ? e.rate : num(f.rate), entries: [...(e.entries || []), item] });
       setF({ ...f, hours: "", amount: "", note: "" });
       ym(f.date) < cur && toast("Záznam je z minulého měsíce, přičetl jsem ho do grafu.");
     },
@@ -3635,15 +3659,40 @@ function EarnTab({ earn, setEarn }) {
               value={mode}
               onChange={setMode}
               options={[
-                { id: "hours", label: "Za hodiny" },
-                { id: "amount", label: "Pevná částka" },
+                { id: "range", label: "Od–do" },
+                { id: "hours", label: "Hodiny" },
+                { id: "amount", label: "Částka" },
               ]}
             />
             <label className="flex flex-col gap-1">
               <span className="label">Datum</span>
               <input id="earn-date" type="date" className="field" value={f.date} onChange={(x) => setF({ ...f, date: x.target.value })} />
             </label>
-            {mode === "hours" ? (
+            {mode === "range" && (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="flex flex-col gap-1 min-w-0">
+                    <span className="label">Od</span>
+                    <input id="earn-from" type="time" step="300" className="field tnum" value={f.from} onChange={(x) => setF({ ...f, from: x.target.value })} />
+                  </label>
+                  <label className="flex flex-col gap-1 min-w-0">
+                    <span className="label">Do</span>
+                    <input id="earn-to" type="time" step="300" className="field tnum" value={f.to} onChange={(x) => setF({ ...f, to: x.target.value })} />
+                  </label>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="flex flex-col gap-1 min-w-0">
+                    <span className="label">Pauza (min)</span>
+                    <input id="earn-pause" type="number" inputMode="numeric" min="0" step="5" className="field tnum" placeholder="0" value={f.pause} onChange={(x) => setF({ ...f, pause: x.target.value })} />
+                  </label>
+                  <label className="flex flex-col gap-1 min-w-0">
+                    <span className="label">Sazba (Kč/h)</span>
+                    <input id="earn-rate" type="number" inputMode="decimal" min="0" className="field tnum" value={f.rate} onChange={(x) => setF({ ...f, rate: x.target.value })} />
+                  </label>
+                </div>
+              </>
+            )}
+            {mode === "hours" && (
               <div className="grid grid-cols-2 gap-3">
                 <label className="flex flex-col gap-1 min-w-0">
                   <span className="label">Hodiny</span>
@@ -3654,7 +3703,8 @@ function EarnTab({ earn, setEarn }) {
                   <input id="earn-rate" type="number" inputMode="decimal" min="0" className="field tnum" value={f.rate} onChange={(x) => setF({ ...f, rate: x.target.value })} />
                 </label>
               </div>
-            ) : (
+            )}
+            {mode === "amount" && (
               <label className="flex flex-col gap-1">
                 <span className="label">Částka (Kč)</span>
                 <input id="earn-amount" type="number" inputMode="decimal" min="0" className="field tnum" placeholder="třeba 3500" value={f.amount} onChange={(x) => setF({ ...f, amount: x.target.value })} />
@@ -3671,7 +3721,7 @@ function EarnTab({ earn, setEarn }) {
             </label>
             <div className="flex items-center justify-between gap-3 pt-1">
               <span className="tnum">
-                <span className="label block">Vyděláno</span>
+                <span className="label block">Vyděláno{mode !== "amount" && workH > 0 ? ` · ${hoursTxt(workH)}` : ""}</span>
                 <span className="text-[22px]">{kc(preview)}</span>
               </span>
               <button className="btn btn-primary" style={{ height: 44 }} type="submit" disabled={!valid}>
@@ -3698,7 +3748,10 @@ function EarnTab({ earn, setEarn }) {
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="font-medium break-words">{x.note || "Bez popisu"}</div>
-                      <div className="text-[13px] text-muted tnum">{x.hours ? `${hoursTxt(x.hours)} × ${kc(x.rate)}` : "pevná částka"}</div>
+                      <div className="text-[13px] text-muted tnum">
+                        {x.from ? `${x.from}–${x.to}${x.pause ? ` (pauza ${x.pause} min)` : ""} · ` : ""}
+                        {x.hours ? `${hoursTxt(x.hours)} × ${kc(x.rate)}` : "pevná částka"}
+                      </div>
                     </div>
                     <div className="tnum text-[15.5px] font-medium text-right whitespace-nowrap">{kc(x.amount)}</div>
                     <span className="-mr-2">
