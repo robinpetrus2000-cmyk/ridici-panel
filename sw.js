@@ -1,6 +1,6 @@
 // Offline cache pro Řídicí panel. Při změně souborů zvyš VERZI.
-const VERZE = 'rp-v20';
-const SHELL = ['./', './index.html', './app.css', './app.css?v=20', './sklo.js', './config.js', './panel.js', './resell.js', './resell.html', './resell.webmanifest', './manifest.webmanifest', './icon-192.png', './icon-180.png'];
+const VERZE = 'rp-v21';
+const SHELL = ['./', './index.html', './app.css', './app.css?v=21', './sklo.js', './config.js', './panel.js?v=21', './resell.js', './resell.html', './resell.webmanifest', './manifest.webmanifest', './icon-192.png', './icon-180.png'];
 const CDN = ['cdn.tailwindcss.com', 'cdnjs.cloudflare.com', 'unpkg.com', 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', e => {

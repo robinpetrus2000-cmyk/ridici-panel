@@ -25,6 +25,7 @@ const KEY = "rpdash.v1.",
     "notifSettings",
     "health",
     "earn",
+    "notes",
   ],
   Sync = (() => {
     const ls = {
@@ -676,7 +677,39 @@ function useWide(q = "(min-width: 768px)") {
   return w;
 }
 // Formulář na přidání: na Macu a iPadu je vidět rovnou, na iPhonu se schová za jedno tlačítko, ať nezabírá celou obrazovku.
-function Composer({ label, children }) {
+// Plus ve spodní liště: App pošle událost „rp:plus“ se jménem záložky a ta otevře svůj formulář v okně.
+function usePlus(name, fn) {
+  const r = useRef(fn);
+  r.current = fn;
+  useEffect(() => {
+    if (!name) return;
+    const h = (e) => e.detail === name && r.current();
+    window.addEventListener("rp:plus", h);
+    return () => window.removeEventListener("rp:plus", h);
+  }, [name]);
+}
+function PlusBox({ plus, label, children }) {
+  const [pop, setPop] = useState(!1);
+  usePlus(plus, () => setPop(!0));
+  return pop ? (
+    <Modal title={label} onClose={() => setPop(!1)}>
+      <div className="plus-form" onSubmit={() => setTimeout(() => setPop(!1), 0)}>
+        {children}
+      </div>
+    </Modal>
+  ) : null;
+}
+function Composer({ label, children, plus }) {
+  return (
+    <>
+      <ComposerIn label={label}>{children}</ComposerIn>
+      <PlusBox plus={plus} label={label}>
+        {children}
+      </PlusBox>
+    </>
+  );
+}
+function ComposerIn({ label, children }) {
   const wide = useWide(),
     [open, setOpen] = useState(!1);
   if (wide) return children;
@@ -760,17 +793,18 @@ function ConfirmHost() {
     const prev = document.activeElement;
     cancelRef.current && cancelRef.current.focus();
     const k = (e) => {
+      e.key === "Escape" && e.stopPropagation();
       e.key === "Escape" && (e.preventDefault(), close(!1));
     };
-    window.addEventListener("keydown", k);
+    window.addEventListener("keydown", k, !0);
     return () => {
-      window.removeEventListener("keydown", k);
+      window.removeEventListener("keydown", k, !0);
       prev && prev.focus && prev.focus();
     };
   }, [c]);
   if (!c) return null;
   return (
-    <div className="scrim" onClick={() => close(!1)}>
+    <div className="scrim" style={{ zIndex: 70 }} onClick={() => close(!1)}>
       <div
         className="dialog"
         role="alertdialog"
@@ -1297,7 +1331,7 @@ function TodoTab({ tasks, setTasks }) {
         }
       />
       {cat === "all" && list.length > 0 && <FocusCard task={main} setTasks={setTasks} left={list.length} />}
-      <Composer label="Nový úkol">
+      <Composer label="Nový úkol" plus="todo">
         <form onSubmit={add} className="card p-4 sm:p-5 grid gap-3 md:grid-cols-[1fr_auto_auto_auto_auto] items-end">
           <label className="flex flex-col gap-1 min-w-0">
             <span className="label">Úkol</span>
@@ -1449,7 +1483,7 @@ function ShopTab({ shop, setShop, subs, setSubs }) {
           </div>
         ))}
       </div>
-      <Composer label="Přidat věc na seznam">
+      <Composer label="Přidat věc na seznam" plus="shop">
         <form onSubmit={add} className="card p-4 sm:p-5 grid gap-3 grid-cols-2 md:grid-cols-3 xl:grid-cols-[minmax(200px,1fr)_190px_110px_140px_170px_auto] items-end">
           <label className="flex flex-col gap-1 min-w-0 col-span-2 md:col-span-3 xl:col-span-1">
             <span className="label">Název</span>
@@ -1693,6 +1727,21 @@ function BucketTab({ goals, setGoals }) {
       .filter((g) => filter === "V\u0161e" || (GOAL_CATS.find((c) => c.id === g.cat) || {}).filter === filter)
       .filter((g) => !nq || norm(g.title).includes(nq))
       .sort((a, b) => (b.doneAt || "").localeCompare(a.doneAt || "") || (a.n || 999) - (b.n || 999));
+  const goalForm = (
+        <form onSubmit={add} className="card p-4 sm:p-5 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
+          <input id="goal-title" autoFocus className="field" placeholder="Nový cíl" aria-label="Nový cíl" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
+          <select id="goal-cat" className="field" aria-label="Kategorie" value={f.cat} onChange={(e) => setF({ ...f, cat: e.target.value })}>
+            {GOAL_CATS.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+          <button className="btn btn-primary" style={{ height: 42 }} type="submit" disabled={!f.title.trim()}>
+            Uložit cíl
+          </button>
+        </form>
+  );
   return (
     <div className="flex flex-col gap-6">
       <PageTitle
@@ -1708,21 +1757,10 @@ function BucketTab({ goals, setGoals }) {
           {adding ? "Zavřít" : "Přidat cíl"}
         </button>
       </PageTitle>
-      {adding && (
-        <form onSubmit={add} className="card p-4 sm:p-5 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
-          <input id="goal-title" autoFocus className="field" placeholder="Nový cíl" aria-label="Nový cíl" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
-          <select id="goal-cat" className="field" aria-label="Kategorie" value={f.cat} onChange={(e) => setF({ ...f, cat: e.target.value })}>
-            {GOAL_CATS.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-          <button className="btn btn-primary" style={{ height: 42 }} type="submit" disabled={!f.title.trim()}>
-            Uložit cíl
-          </button>
-        </form>
-      )}
+      {adding && goalForm}
+      <PlusBox plus="bucket" label="Nový cíl">
+        {goalForm}
+      </PlusBox>
       <div className="card px-5 py-4 flex flex-col gap-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <span className="text-[15px]">
@@ -2591,15 +2629,7 @@ function ReminderSection({ reminders, setReminders, ns, setNs }) {
           ? fmtDate(r.date)
           : (REPEATS.find((x) => x.id === r.repeat) || REPEATS[0]).label,
     sorted = [...reminders].sort((a, b) => a.time.localeCompare(b.time));
-  return React.createElement(
-    "section",
-    { className: "card p-4 flex flex-col gap-4" },
-    React.createElement(
-      "h3",
-      { className: "font-display font-semibold flex items-center gap-2" },
-      "P\u0159ipom\xEDnky",
-    ),
-    React.createElement(
+  const remForm = React.createElement(
       "form",
       { onSubmit: add, className: "grid gap-2 grid-cols-2 sm:grid-cols-[120px_1fr_auto] items-end" },
       React.createElement(
@@ -2643,7 +2673,7 @@ function ReminderSection({ reminders, setReminders, ns, setNs }) {
       ),
       React.createElement(
         "button",
-        { className: "btn btn-primary justify-center col-span-2 sm:col-span-1", style: { height: 42 }, type: "submit" },
+        { className: "btn btn-primary justify-center col-span-2 sm:col-span-1", style: { height: 42 }, type: "submit", disabled: !f.title.trim() || !f.time || (f.repeat === "weekly" && !f.days.length) || (f.repeat === "once" && !f.date) },
         React.createElement(Icon, { name: "Plus", size: 15 }),
         "P\u0159idat",
       ),
@@ -2681,7 +2711,17 @@ function ReminderSection({ reminders, setReminders, ns, setNs }) {
             onChange: (e) => setF({ ...f, date: e.target.value }),
           }),
         ),
+    );
+  return React.createElement(
+    "section",
+    { className: "card p-4 flex flex-col gap-4" },
+    React.createElement(
+      "h3",
+      { className: "font-display font-semibold flex items-center gap-2" },
+      "P\u0159ipom\xEDnky",
     ),
+    remForm,
+    <PlusBox plus="notif" label="Nová připomínka">{remForm}</PlusBox>,
     sorted.length === 0
       ? React.createElement(
           "p",
@@ -3840,7 +3880,7 @@ function EarnTab({ earn, setEarn }) {
         ))}
       </div>
       <div className="grid gap-8 lg:grid-cols-[340px_minmax(0,1fr)] items-start">
-        <Composer label="Zapsat výdělek">
+        <Composer label="Zapsat výdělek" plus="earn">
           <form onSubmit={add} className="card p-5 flex flex-col gap-4">
             <Seg
               value={mode}
@@ -3986,6 +4026,7 @@ const TABS = [
   { id: "home", label: "Přehled", short: "Přehled", icon: "LayoutDashboard" },
   { id: "plan", label: "Časová osa", short: "Osa", icon: "CalendarDays" },
   { id: "todo", label: "Co teď dělat", short: "Úkoly", icon: "ListTodo" },
+  { id: "notes", label: "Poznámky", short: "Poznámky", icon: "StickyNote" },
   { id: "earn", label: "Výdělky", short: "Výdělky", icon: "Wallet" },
   { id: "shop", label: "Nákupy", short: "Nákupy", icon: "ShoppingBag" },
   { id: "bucket", label: "Bucket list", short: "Cíle", icon: "Target" },
@@ -4192,8 +4233,120 @@ function HomeTab({ events, tests, tasks, setTasks, shop, subs, earn, goals, go }
     </div>
   );
 }
-// Rychlé přidání z tlačítka plus, ať jsi kdekoliv.
-function QuickAdd({ start, onClose, add }) {
+// ---------- poznámky ----------
+const NOTE_COLORS = [
+    ["", "Bez barvy"],
+    ["y", "Žlutá"],
+    ["g", "Zelená"],
+    ["b", "Modrá"],
+    ["r", "Růžová"],
+  ],
+  noteName = (n) => n.title || (n.text || "").trim().split("\n")[0].slice(0, 60) || "Poznámka",
+  noteWhen = (ts) => {
+    const d = new Date(ts),
+      iso = toISO(d),
+      n = diffDays(iso);
+    return n === 0 ? "dnes " + d.toLocaleTimeString("cs-CZ", { hour: "numeric", minute: "2-digit" }) : n === -1 ? "včera" : fmtDate(iso);
+  };
+// Ukládá se samo při psaní. Prázdná poznámka po zavření zmizí.
+function NoteEditor({ note, setNotes, onClose }) {
+  const [n, setN] = useState(note),
+    ta = useRef(null),
+    empty = !n.title.trim() && !n.text.trim(),
+    change = (patch) => {
+      const x = { ...n, ...patch, ts: "text" in patch || "title" in patch ? Date.now() : n.ts };
+      setN(x);
+      (x.title.trim() || x.text.trim()) && setNotes((p) => (p.some((y) => y.id === x.id) ? p.map((y) => (y.id === x.id ? x : y)) : [x, ...p]));
+    },
+    close = () => {
+      empty && setNotes((p) => (p.some((y) => y.id === n.id) ? p.filter((y) => y.id !== n.id) : p));
+      onClose();
+    };
+  useEffect(() => {
+    !note.text && !note.title && ta.current && ta.current.focus();
+  }, []);
+  return (
+    <Modal title={note.text || note.title ? "Poznámka" : "Nová poznámka"} onClose={close}>
+      <input id="note-title" className="field note-title" placeholder="Nadpis (nepovinný)" aria-label="Nadpis" value={n.title} onChange={(e) => change({ title: e.target.value })} />
+      <textarea id="note-text" ref={ta} className="field note-text" placeholder="Piš…" aria-label="Text poznámky" value={n.text} onChange={(e) => change({ text: e.target.value })} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex gap-1" role="group" aria-label="Barva">
+          {NOTE_COLORS.map(([c, l]) => (
+            <button key={c} type="button" className={"note-dot nc-" + (c || "0")} aria-label={l} aria-pressed={n.color === c} onClick={() => change({ color: c })} />
+          ))}
+        </div>
+        <button type="button" className={"chip " + (n.pin ? "chip-solid" : "")} aria-pressed={n.pin} onClick={() => change({ pin: !n.pin })}>
+          <Icon name="Pin" size={15} />
+          {n.pin ? "Připnuto" : "Připnout"}
+        </button>
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        {empty ? (
+          <span />
+        ) : (
+          <DelBtn
+            label="Smazat poznámku"
+            onClick={() =>
+              del(
+                { what: "poznámku", name: noteName(n) },
+                () => {
+                  setNotes((p) => p.filter((y) => y.id !== n.id));
+                  onClose();
+                },
+                () => setNotes((p) => [n, ...p]),
+              )
+            }
+          />
+        )}
+        <button type="button" className="btn btn-primary" style={{ height: 46, minWidth: 130 }} onClick={close}>
+          Hotovo
+        </button>
+      </div>
+    </Modal>
+  );
+}
+function NotesTab({ notes, setNotes }) {
+  const [q, setQ] = useState(""),
+    [open, setOpen] = useState(null),
+    novy = () => setOpen({ id: uid(), title: "", text: "", pin: !1, color: "", ts: Date.now() }),
+    list = notes.filter((n) => !q.trim() || norm(n.title + " " + n.text).includes(norm(q.trim()))).sort((a, b) => !!b.pin - !!a.pin || (b.ts || 0) - (a.ts || 0));
+  usePlus("notes", novy);
+  return (
+    <div className="flex flex-col gap-6">
+      <PageTitle title="Poznámky" sub={notes.length ? `${notes.length} ${plural(notes.length, "poznámka", "poznámky", "poznámek")}` : "Nápady, kódy, seznamy, cokoliv nechceš zapomenout."}>
+        <button type="button" className="btn btn-primary" onClick={novy}>
+          <Icon name="Plus" size={15} />
+          Nová poznámka
+        </button>
+      </PageTitle>
+      {notes.length > 3 && (
+        <label className="search">
+          <Icon name="Search" size={15} />
+          <input id="note-search" type="search" className="field" placeholder="Hledat v poznámkách" aria-label="Hledat v poznámkách" value={q} onChange={(e) => setQ(e.target.value)} />
+        </label>
+      )}
+      {!list.length ? (
+        <Empty>{notes.length ? "Nic takového tu není. Zkus jiné slovo." : "Zatím prázdno. Klepni na plus a piš, ukládá se to samo."}</Empty>
+      ) : (
+        <div className="notes">
+          {list.map((n) => (
+            <button key={n.id} type="button" className={"card note nc-" + (n.color || "0")} onClick={() => setOpen(n)}>
+              {n.title && <b>{n.title}</b>}
+              {n.text.trim() && <span className="nt">{n.text.trim()}</span>}
+              <span className="nw">
+                {n.pin && <Icon name="Pin" size={13} />}
+                {noteWhen(n.ts)}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+      {open && <NoteEditor key={open.id} note={open} setNotes={setNotes} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+// Přidání z tlačítka plus na Přehledu (výběr) a na Ose (událost nebo test).
+function QuickAdd({ start, kinds, onClose, add }) {
   const [k, setK] = useState(start),
     [f, setF] = useState({ text: "", date: "", cat: "skola", subject: "", price: "" }),
     ok = k === "test" ? f.subject && f.date : f.text.trim(),
@@ -4206,8 +4359,9 @@ function QuickAdd({ start, onClose, add }) {
       k === "test" && add.test({ id, subject: f.subject, topic: text, date: f.date, weight: 10, done: !1 });
       k === "event" && add.event({ id, title: text, date: f.date, icon: "CalendarDays" });
       k === "shop" && add.shop({ id, name: text, cat: "osobni", price: Number(f.price) || 0, must: !1, status: "wait" });
+      k === "note" && add.note({ id, title: "", text, pin: !1, color: "", ts: Date.now() });
       onClose();
-      toast("Přidáno: " + (k === "test" ? f.subject : text));
+      toast("Přidáno: " + (k === "test" ? f.subject : text.split("\n")[0].slice(0, 40)));
     };
   return (
     <Modal title="Přidat" onClose={onClose}>
@@ -4217,10 +4371,11 @@ function QuickAdd({ start, onClose, add }) {
           onChange={setK}
           options={[
             { id: "task", label: "Úkol" },
-            { id: "test", label: "Test" },
             { id: "event", label: "Událost" },
+            { id: "test", label: "Test" },
             { id: "shop", label: "Nákup" },
-          ]}
+            { id: "note", label: "Poznámka" },
+          ].filter((o) => !kinds || kinds.includes(o.id))}
         />
         {k === "test" && (
           <label className="flex flex-col gap-1">
@@ -4238,8 +4393,12 @@ function QuickAdd({ start, onClose, add }) {
           </label>
         )}
         <label className="flex flex-col gap-1">
-          <span className="label">{k === "test" ? "Téma (nepovinné)" : "Název"}</span>
-          <input id="q-text" autoFocus className="field" value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} />
+          <span className="label">{k === "test" ? "Téma (nepovinné)" : k === "note" ? "Text" : "Název"}</span>
+          {k === "note" ? (
+            <textarea id="q-text" autoFocus rows={5} className="field" value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} />
+          ) : (
+            <input id="q-text" autoFocus className="field" value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} />
+          )}
         </label>
         <div className={k === "task" ? "grid gap-3 grid-cols-2" : ""}>
           {k === "task" && (
@@ -4259,7 +4418,7 @@ function QuickAdd({ start, onClose, add }) {
               <span className="label">Cena (Kč)</span>
               <input id="q-price" type="number" min="0" inputMode="numeric" className="field tnum" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} />
             </label>
-          ) : (
+          ) : k === "note" ? null : (
             <label className="flex flex-col gap-1 min-w-0">
               <span className="label">{k === "task" ? "Termín" : "Datum"}</span>
               <input id="q-date" type="date" className="field" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} />
@@ -4308,6 +4467,7 @@ function App() {
     [subs, setSubs] = usePersist("subs", []),
     [reminders, setReminders] = usePersist("reminders", []),
     [earn, setEarn] = usePersist("earn", EARN_INIT),
+    [notes, setNotes] = usePersist("notes", []),
     [people, setPeople] = usePersist("people", []),
     [watchers, setWatchers] = usePersist("watchers", []),
     [ns, setNs] = usePersist("notifSettings", DEFAULT_NS),
@@ -4375,8 +4535,19 @@ function App() {
     window.LiquidGlassRefraction && window.LiquidGlassRefraction.refresh();
   }, [tab, limited]);
   const navLabel = limited ? "Resell" : "Robin Petrus",
-    // Na iPhonu se do spodní lišty vejde 5 položek: Přehled, Úkoly, Osa, Výdělky + „Více“.
-    PRIMARY = ["home", "todo", "plan", "earn"],
+    // Na iPhonu se do spodní lišty vejde 5 položek: Přehled, Osa, Úkoly, Poznámky + „Více“.
+    PRIMARY = ["home", "plan", "todo", "notes"],
+    // Co přidá plus v které záložce. Přehled má výběr, Osa událost nebo test, ostatní rovnou svůj formulář.
+    PLUS = { plan: "Přidat událost nebo test", todo: "Přidat úkol", notes: "Nová poznámka", earn: "Zapsat výdělek", shop: "Přidat nákup", bucket: "Přidat cíl", notif: "Přidat připomínku", resell: "Přidat kus" },
+    plusLabel = PLUS[tab] || "Přidat",
+    onPlus = () => {
+      if (tab === "home" || tab === "plan") return setQuick(!0);
+      if (tab === "resell") {
+        const b = [...document.querySelectorAll("main button")].find((x) => x.textContent.trim() === "Přidat kus");
+        return b ? b.click() : setQuick(!0);
+      }
+      window.dispatchEvent(new CustomEvent("rp:plus", { detail: tab }));
+    },
     over = navTabs.length > 5,
     barTabs = over ? navTabs.filter((t) => PRIMARY.includes(t.id)) : navTabs,
     moreTabs = over ? navTabs.filter((t) => !PRIMARY.includes(t.id)) : [];
@@ -4396,9 +4567,9 @@ function App() {
           </nav>
         )}
         {!limited && (
-          <button type="button" className="btn btn-primary side-add" onClick={() => setQuick(!0)}>
+          <button type="button" className="btn btn-primary side-add" onClick={onPlus}>
             <Icon name="Plus" size={16} />
-            Přidat
+            {tab === "plan" ? "Přidat" : plusLabel}
           </button>
         )}
         <div className="side-foot">
@@ -4419,6 +4590,7 @@ function App() {
           {tab === "home" && <HomeTab events={events} tests={tests} tasks={tasks} setTasks={setTasks} shop={shop} subs={subs} earn={earn} goals={goals} go={go} />}
           {tab === "plan" && <PlanTab events={events} setEvents={setEvents} tests={tests} setTests={setTests} tasks={tasks} />}
           {tab === "todo" && <TodoTab tasks={tasks} setTasks={setTasks} />}
+          {tab === "notes" && <NotesTab notes={notes} setNotes={setNotes} />}
           {tab === "earn" && <EarnTab earn={earn} setEarn={setEarn} />}
           {tab === "shop" && <ShopTab shop={shop} setShop={setShop} subs={subs} setSubs={setSubs} />}
           {tab === "bucket" && <BucketTab goals={goals} setGoals={setGoals} />}
@@ -4468,7 +4640,7 @@ function App() {
             </button>
           )}
         </nav>
-        <button type="button" className="fab" aria-label="Přidat" onClick={() => setQuick(!0)}>
+        <button type="button" className="fab" aria-label={plusLabel} onClick={onPlus}>
           <Icon name="Plus" size={25} />
         </button>
         </div>
@@ -4502,12 +4674,14 @@ function App() {
       {quick && (
         <QuickAdd
           start={tab === "plan" ? "event" : "task"}
+          kinds={tab === "plan" ? ["event", "test"] : null}
           onClose={() => setQuick(!1)}
           add={{
             task: (x) => setTasks((p) => [x, ...p]),
             test: (x) => setTests((p) => [...p, x]),
             event: (x) => setEvents((p) => [...p, x]),
             shop: (x) => setShop((p) => [...p, x]),
+            note: (x) => setNotes((p) => [x, ...p]),
           }}
         />
       )}
