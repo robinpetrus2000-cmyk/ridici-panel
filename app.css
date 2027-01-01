@@ -477,3 +477,14 @@ html { overscroll-behavior-y: none; }
   button.chip:not(.chip-hi, .chip-mid, .chip-lo) { min-height: 42px; padding-inline: 15px; font-size: 14.5px; } .seg button, .seg-sm button { min-height: 40px; font-size: 14.5px; }
   .check { width: 27px; height: 27px; } .tgl { width: 52px; height: 32px; } .tgl > span { width: 26px; height: 26px; } .tgl.on > span { transform: translateX(20px); }
 }
+
+/* ---------- pozadí až pod Dynamic Island ---------- */
+/* iOS tu kreslí hodiny a baterii bíle, proto lesní stín, který se směrem dolů rozplyne. Mimo iPhone a iPad je výška 0. */
+:root { --stav: 24, 92, 56; --stav-a: .7; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --stav: 6, 16, 10; --stav-a: .45; } }
+:root[data-theme="dark"] { --stav: 6, 16, 10; --stav-a: .45; }
+body::before {
+  content: ""; position: fixed; z-index: 19; top: 0; left: 0; right: 0; height: calc(env(safe-area-inset-top, 0px) * 1.32); pointer-events: none;
+  background: linear-gradient(180deg, rgba(var(--stav), var(--stav-a)) 0, rgba(var(--stav), calc(var(--stav-a) * .94)) 48%, rgba(var(--stav), calc(var(--stav-a) * .55)) 72%, rgba(var(--stav), calc(var(--stav-a) * .16)) 90%, rgba(var(--stav), 0) 100%);
+}
+.sheet { min-height: calc(100dvh - 52px - env(safe-area-inset-top, 0px)); }
