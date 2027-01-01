@@ -2322,6 +2322,8 @@ const VAPID_PUBLIC =
     testTime: "18:00",
     taskOn: !0,
     taskTime: "07:30",
+    earnOn: !0,
+    earnTime: "20:00",
     calBefore: 0,
     calIgnore: "span\xED, \u0161kola",
   },
@@ -2779,6 +2781,9 @@ function ReminderSection({ reminders, setReminders, ns, setNs }) {
           "aria-label": "\u010Cas p\u0159ipom\xEDnky \xFAkol\u016F",
         }),
       ),
+      <AutoRow id="ns-earn" icon="Wallet" title="Výdělek na konci měsíce" on={S.earnOn} onToggle={(v) => setS({ earnOn: v })}>
+        <input id="ns-earn-time" type="time" className="field tnum" style={{ width: 104 }} value={S.earnTime} onChange={(e) => e.target.value && setS({ earnTime: e.target.value })} aria-label="Čas souhrnu výdělku" />
+      </AutoRow>,
       React.createElement(
         AutoRow,
         {
