@@ -459,3 +459,21 @@ html.typing .dock { display: none; }
 /* tmavý režim: vybraná záložka zeleně, ne šedě */
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) :is(.nav, .tabbar) button[aria-current="page"] { background: var(--accent-soft); } }
 :root[data-theme="dark"] :is(.nav, .tabbar) button[aria-current="page"] { background: var(--accent-soft); }
+
+/* ---------- iPhone 17 Pro Max (440 × 956 bodů) a podobně velké iPhony na výšku ---------- */
+html { overscroll-behavior-y: none; }
+.tabbar button, .fab, .btn, .chip { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+@media (min-width: 428px) and (max-width: 460px) and (orientation: portrait) {
+  .gutter { padding-left: 20px; padding-right: 20px; }
+  .topbar-in { height: 56px; }
+  .ptitle h1 { font-size: 38px; } .ptitle h1.greet { font-size: 40px; } .ptitle .sub { font-size: 16px; }
+  /* lišta blíž k okraji: zaoblení displeje a proužek Domů drží stejný odstup */
+  .dock { bottom: max(14px, calc(env(safe-area-inset-bottom, 0px) - 10px)); padding-left: 18px; padding-right: 18px; gap: 10px; }
+  .tabbar { max-width: none; padding: 6px; } .tabbar button { min-height: 54px; font-size: 11px; letter-spacing: -.01em; } .fab { width: 66px; height: 66px; }
+  .page { padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px)); }
+  .toast-wrap { bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); }
+  /* všechno na klepnutí aspoň kolem 44 bodů */
+  .btn-sm { height: 40px; padding: 0 15px; font-size: 14px; } .icon-btn { width: 44px; height: 44px; }
+  button.chip:not(.chip-hi, .chip-mid, .chip-lo) { min-height: 42px; padding-inline: 15px; font-size: 14.5px; } .seg button, .seg-sm button { min-height: 40px; font-size: 14.5px; }
+  .check { width: 27px; height: 27px; } .tgl { width: 52px; height: 32px; } .tgl > span { width: 26px; height: 26px; } .tgl.on > span { transform: translateX(20px); }
+}

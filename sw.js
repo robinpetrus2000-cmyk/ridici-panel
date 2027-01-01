@@ -1,5 +1,5 @@
 // Offline cache pro Řídicí panel. Při změně souborů zvyš VERZI.
-const VERZE = 'rp-v17';
+const VERZE = 'rp-v18';
 const SHELL = ['./', './index.html', './app.css', './sklo.js', './config.js', './panel.js', './resell.js', './resell.html', './resell.webmanifest', './manifest.webmanifest', './icon-192.png', './icon-180.png'];
 const CDN = ['cdn.tailwindcss.com', 'cdnjs.cloudflare.com', 'unpkg.com', 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
