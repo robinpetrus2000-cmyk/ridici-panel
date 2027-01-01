@@ -8,15 +8,12 @@
   // Vzhled: podle systému, nebo ručně zvolený v Účtu (uloženo jen v tomto zařízení).
   try { var t = JSON.parse(localStorage.getItem('rpdash.v1.theme') || '"auto"'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
 </script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,500&display=swap">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Resell">
-<meta name="theme-color" content="#f1f1ef" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0d0d0c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#e6f2e2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1a12" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="resell.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -31,9 +28,9 @@
         danger: 'var(--danger)', ok: 'var(--ok)'
       },
       fontFamily: {
-        display: ['"Instrument Sans"', 'Inter', 'system-ui', 'sans-serif'],
-        body: ['"Instrument Sans"', 'Inter', 'system-ui', 'sans-serif'],
-        mono: ['"Instrument Sans"', 'Inter', 'system-ui', 'sans-serif']
+        display: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Display"', 'Inter', 'system-ui', 'sans-serif'],
+        body: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Display"', 'Inter', 'system-ui', 'sans-serif'],
+        mono: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Display"', 'Inter', 'system-ui', 'sans-serif']
       }
     } }
   };
@@ -41,6 +38,7 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
+<div class="sky" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <div id="root">
   <div class="gutter" style="padding-block: 40px; color: var(--muted);">Načítám…</div>
 </div>
@@ -50,6 +48,7 @@
 <script>window.react = window.React; /* lucide-react UMD hledá globální „react“ (malým) */</script>
 <script src="https://unpkg.com/lucide-react@0.344.0/dist/umd/lucide-react.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="sklo.js"></script>
 <script src="config.js"></script>
 <script src="resell.js"></script>
 <script>

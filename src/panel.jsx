@@ -24,6 +24,7 @@ const KEY = "rpdash.v1.",
     "watchers",
     "notifSettings",
     "health",
+    "earn",
   ],
   Sync = (() => {
     const ls = {
@@ -185,21 +186,35 @@ function useSyncStatus() {
   const [s, setS] = useState({ status: "off", user: null, err: "" });
   return (useEffect(() => Sync.onStatus(setS), []), s);
 }
-function SyncChip({ onClick }) {
-  const { status } = useSyncStatus(),
+function SyncChip({ onClick, compact }) {
+  const { status, user } = useSyncStatus(),
     map = {
-      off: ["", "HardDrive", "Jen v tomto za\u0159\xEDzen\xED"],
-      signedout: ["chip-mid", "LogIn", "P\u0159ihl\xE1sit"],
-      syncing: ["", "RefreshCw", "Synchronizuji\u2026"],
-      ok: ["chip-ok", "Cloud", "Synchronizov\xE1no"],
-      error: ["chip-hi", "CloudOff", "Nesynchronizov\xE1no"],
+      off: ["var(--faint)", "Jen v tomto zařízení", "Offline"],
+      signedout: ["var(--warn)", "Přihlásit se", "Přihlásit"],
+      syncing: ["var(--faint)", "Synchronizuji…", "Ukládám…"],
+      ok: ["var(--accent)", "Synchronizováno", "Účet"],
+      error: ["var(--danger)", "Nesynchronizováno", "Chyba"],
     },
-    [cls, icon, txt] = map[status] || map.off;
-  return React.createElement(
-    "button",
-    { type: "button", className: "chip " + cls, style: { padding: "6px 11px" }, onClick },
-    React.createElement(Icon, { name: icon, size: 13 }),
-    txt,
+    [col, txt, short] = map[status] || map.off;
+  return compact ? (
+    <button type="button" className="btn btn-sm" onClick={onClick} aria-label={"Účet a nastavení: " + txt}>
+      <span className="dot" style={{ background: col }} />
+      {short}
+    </button>
+  ) : (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex items-center gap-2.5 w-full text-left rounded-xl px-2.5 py-2 hover:bg-panel2 transition-colors"
+      aria-label={"Účet a nastavení: " + txt}
+    >
+      <span className="dot" style={{ background: col }} />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13px] font-medium">{txt}</span>
+        {user && <span className="block text-[12px] text-muted truncate">{user.email}</span>}
+      </span>
+      <Icon name="Settings" size={15} className="text-muted" />
+    </button>
   );
 }
 function AccountPanel() {
@@ -260,10 +275,9 @@ function AccountPanel() {
           { className: "flex flex-col gap-3 text-sm" },
           React.createElement(
             "div",
-            { className: "flex items-center gap-2" },
-            React.createElement(Icon, { name: "UserCheck", size: 16, className: "text-ok" }),
-            "P\u0159ihl\xE1\u0161en jako ",
-            React.createElement("b", { className: "break-all" }, user.email),
+            null,
+            React.createElement("div", { className: "label" }, "P\u0159ihl\xE1\u0161en jako"),
+            React.createElement("div", { className: "font-semibold break-all" }, user.email),
           ),
           React.createElement(
             "div",
@@ -602,7 +616,7 @@ const PREDMETY = [
 ];
 function weightInfo(w) {
   return typeof w == "number"
-    ? { cls: w >= 40 ? "chip-hi" : w >= 20 ? "chip-mid" : "chip-lo", short: "V\xE1ha " + w, label: String(w) }
+    ? { cls: w >= 40 ? "chip-mid" : "", short: "V\xE1ha " + w, label: String(w) }
     : WEIGHTS.find((x) => x.id === w) || WEIGHTS[1];
 }
 const testTitle = (t) => (t.topic ? `${t.subject} \u2013 ${t.topic}` : t.subject),
@@ -612,58 +626,180 @@ const testTitle = (t) => (t.topic ? `${t.subject} \u2013 ${t.topic}` : t.subject
     { id: "mid", label: "B\u011B\u017En\xFD test", cls: "chip-mid", short: "V\xE1ha =" },
     { id: "lo", label: "Mal\xFD test / zkou\u0161en\xED", cls: "chip-lo", short: "V\xE1ha \u2193" },
   ];
-function SectionHead({ icon, title, children }) {
-  return React.createElement(
-    "div",
-    { className: "flex flex-wrap items-end justify-between gap-3 mb-4" },
-    React.createElement(
-      "h2",
-      { className: "font-display text-xl font-semibold flex items-center gap-2" },
-      React.createElement(
-        "span",
-        { className: "text-muted" },
-        React.createElement(Icon, { name: icon, size: 18 }),
-      ),
-      title,
-    ),
-    children,
+function SectionHead({ title, children, as = "h2" }) {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-3">
+      {React.createElement(as, { className: "text-[17px] font-semibold leading-snug" }, title)}
+      {children}
+    </div>
+  );
+}
+// Nadpis stránky (jedno h1 na záložku): serif, pod ním šedý řádek s tím podstatným a vpravo hlavní akce.
+function PageTitle({ title, sub, children, greet }) {
+  return (
+    <div className="ptitle">
+      <div className="min-w-0">
+        <h1 className={greet ? "greet" : void 0}>{title}</h1>
+        {sub && <div className="sub">{sub}</div>}
+      </div>
+      {children && <div className="flex flex-wrap gap-2">{children}</div>}
+    </div>
+  );
+}
+// Když je na dotykovém zařízení otevřená klávesnice, schová se spodní lišta (jinak na iPhonu skáče nad klávesnici).
+function useTypingClass() {
+  useEffect(() => {
+    const isField = (el) => el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !/^(checkbox|radio|range|button|submit|file)$/.test(el.type || ""));
+    const on = (e) => isField(e.target) && document.documentElement.classList.add("typing"),
+      off = () =>
+        setTimeout(() => {
+          isField(document.activeElement) || document.documentElement.classList.remove("typing");
+        }, 60);
+    document.addEventListener("focusin", on);
+    document.addEventListener("focusout", off);
+    return () => {
+      document.removeEventListener("focusin", on);
+      document.removeEventListener("focusout", off);
+    };
+  }, []);
+}
+function useWide(q = "(min-width: 768px)") {
+  const get = () => (window.matchMedia ? matchMedia(q).matches : true);
+  const [w, setW] = useState(get);
+  useEffect(() => {
+    if (!window.matchMedia) return;
+    const m = matchMedia(q),
+      f = () => setW(m.matches);
+    m.addEventListener ? m.addEventListener("change", f) : m.addListener(f);
+    return () => (m.removeEventListener ? m.removeEventListener("change", f) : m.removeListener(f));
+  }, [q]);
+  return w;
+}
+// Formulář na přidání: na Macu a iPadu je vidět rovnou, na iPhonu se schová za jedno tlačítko, ať nezabírá celou obrazovku.
+function Composer({ label, children }) {
+  const wide = useWide(),
+    [open, setOpen] = useState(!1);
+  if (wide) return children;
+  return open ? (
+    <div className="flex flex-col gap-2">
+      {children}
+      <button type="button" className="btn btn-ghost self-center" onClick={() => setOpen(!1)}>
+        Zavřít
+      </button>
+    </div>
+  ) : (
+    <button type="button" className="btn btn-primary w-full" style={{ height: 46 }} onClick={() => setOpen(!0)}>
+      <Icon name="Plus" size={16} />
+      {label}
+    </button>
   );
 }
 function Seg({ value, onChange, options }) {
-  return React.createElement(
-    "div",
-    { className: "seg", role: "group" },
-    options.map((o) =>
-      React.createElement(
-        "button",
-        { key: o.id, type: "button", "aria-pressed": value === o.id, onClick: () => onChange(o.id) },
-        o.label,
-      ),
-    ),
+  return (
+    <div className="seg" role="group">
+      {options.map((o) => (
+        <button key={o.id} type="button" aria-pressed={value === o.id} onClick={() => onChange(o.id)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
   );
 }
-function Empty({ icon, children }) {
-  return React.createElement(
-    "div",
-    { className: "card border-dashed p-6 text-center text-muted flex flex-col items-center gap-2" },
-    React.createElement(Icon, { name: icon, size: 22 }),
-    React.createElement("div", { className: "text-sm max-w-sm" }, children),
-  );
+function Empty({ children }) {
+  return <div className="card border-dashed px-5 py-4 text-sm text-muted">{children}</div>;
 }
 function Check({ on, onClick, label }) {
-  return React.createElement(
-    "button",
-    {
-      type: "button",
-      className: "check " + (on ? "on" : ""),
-      onClick,
-      "aria-label": label,
-      "aria-pressed": on,
-    },
-    on && React.createElement(Icon, { name: "Check", size: 14, strokeWidth: 3 }),
+  return (
+    <button type="button" className={"check " + (on ? "on" : "")} onClick={onClick} aria-label={label} aria-pressed={on} title={label}>
+      {on && <Icon name="Check" size={14} strokeWidth={3} />}
+    </button>
   );
 }
-function GCalButton({ title, date, end, details, from, to }) {
+// Koš: vlastní SVG, ať je vidět vždycky (nezávisle na knihovně ikon).
+function TrashSvg({ size = 16 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
+    </svg>
+  );
+}
+function DelBtn({ label, onClick }) {
+  return (
+    <button type="button" className="icon-btn danger" onClick={onClick} aria-label={label} title={label}>
+      <TrashSvg size={16} />
+    </button>
+  );
+}
+// ---------- potvrzení smazání ----------
+// del({ what: "úkol", name }, smaž, vrať) → zeptá se, smaže a nabídne „Vrátit“.
+let confirmFn = null;
+function askConfirm(o) {
+  return new Promise((res) => (confirmFn ? confirmFn({ ...o, res }) : res(window.confirm(o.title))));
+}
+async function del({ what, name, body, ok = "Smazat", done = "Smazáno" }, doIt, undo) {
+  const yes = await askConfirm({
+    title: `Smazat ${what}?`,
+    body: body || (name ? `„${name}“ zmizí ze všech tvých zařízení.` : "Zmizí ze všech tvých zařízení."),
+    ok,
+  });
+  if (!yes) return !1;
+  doIt();
+  toast(name ? `${done}: ${name}` : done, undo);
+  return !0;
+}
+function ConfirmHost() {
+  const [c, setC] = useState(null),
+    cancelRef = useRef(null);
+  useEffect(() => ((confirmFn = setC), () => (confirmFn = null)), []);
+  const close = (v) => {
+    c && c.res(v);
+    setC(null);
+  };
+  useEffect(() => {
+    if (!c) return;
+    const prev = document.activeElement;
+    cancelRef.current && cancelRef.current.focus();
+    const k = (e) => {
+      e.key === "Escape" && (e.preventDefault(), close(!1));
+    };
+    window.addEventListener("keydown", k);
+    return () => {
+      window.removeEventListener("keydown", k);
+      prev && prev.focus && prev.focus();
+    };
+  }, [c]);
+  if (!c) return null;
+  return (
+    <div className="scrim" onClick={() => close(!1)}>
+      <div
+        className="dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="cf-t"
+        aria-describedby="cf-b"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 id="cf-t">{c.title}</h2>
+        <p id="cf-b">{c.body}</p>
+        <div className="acts">
+          <button ref={cancelRef} type="button" className="btn" onClick={() => close(!1)}>
+            Zrušit
+          </button>
+          <button type="button" className="btn btn-danger" onClick={() => close(!0)}>
+            {c.ok || "Smazat"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+function GCalButton({ title, date, end, details, from, to, icon }) {
+  if (icon)
+    return date ? (
+      <a className="icon-btn" href={gcalUrl({ title, date, end, details, from, to })} target="_blank" rel="noopener noreferrer" aria-label={"Přidat do Google Kalendáře: " + title} title="Přidat do Google Kalendáře">
+        <Icon name="CalendarPlus" size={16} />
+      </a>
+    ) : null;
   const inner = React.createElement(
     React.Fragment,
     null,
@@ -695,53 +831,34 @@ function toast(msg, undo) {
 }
 function ToastHost() {
   const [t, setT] = useState(null);
-  return (
-    useEffect(
-      () => (
-        (toastFn = setT),
-        () => {
-          toastFn = null;
-        }
-      ),
-      [],
-    ),
-    useEffect(() => {
-      if (!t) return;
-      const h = setTimeout(() => setT(null), 5e3);
-      return () => clearTimeout(h);
-    }, [t]),
-    t
-      ? React.createElement(
-          "div",
-          {
-            className: "fixed z-40 left-0 right-0 flex justify-center gutter pointer-events-none",
-            style: { bottom: "calc(env(safe-area-inset-bottom, 0px) + 16px)" },
-            role: "status",
-          },
-          React.createElement(
-            "div",
-            {
-              className: "card px-4 py-3 flex items-center gap-3 text-sm pointer-events-auto",
-              style: { background: "var(--panel2)", boxShadow: "0 8px 30px rgba(0,0,0,.45)" },
-            },
-            React.createElement(Icon, { name: "CheckCircle2", size: 16, className: "text-ok" }),
-            React.createElement("span", { className: "min-w-0" }, t.msg),
-            t.undo &&
-              React.createElement(
-                "button",
-                {
-                  type: "button",
-                  className: "font-semibold text-accent",
-                  onClick: () => {
-                    (t.undo(), setT(null));
-                  },
-                },
-                "Vr\xE1tit",
-              ),
-          ),
-        )
-      : null
-  );
+  useEffect(() => ((toastFn = setT), () => (toastFn = null)), []);
+  useEffect(() => {
+    if (!t) return;
+    const h = setTimeout(() => setT(null), t.undo ? 7e3 : 4e3);
+    return () => clearTimeout(h);
+  }, [t]);
+  return t ? (
+    <div
+      className="fixed z-50 left-0 right-0 flex justify-center gutter pointer-events-none toast-wrap"
+      role="status"
+    >
+      <div className="toast px-4 py-3 flex items-center gap-4 text-sm pointer-events-auto max-w-md">
+        <span className="min-w-0 break-words">{t.msg}</span>
+        {t.undo && (
+          <button
+            type="button"
+            className="undo flex-none"
+            onClick={() => {
+              t.undo();
+              setT(null);
+            }}
+          >
+            Vrátit
+          </button>
+        )}
+      </div>
+    </div>
+  ) : null;
 }
 function countdown(ev) {
   if (!ev.date) return { big: "\u2014", unit: "", note: "Dopl\u0148 datum" };
@@ -765,119 +882,168 @@ function countdown(ev) {
         ? { big: "\u2713", unit: "", note: "prob\u011Bhlo", past: !0 }
         : { big: String(d), unit: dny(d), note: "zb\xFDv\xE1" };
 }
-function EventCard({ ev, onChange, onDelete }) {
-  const [edit, setEdit] = useState(!ev.date),
-    c = countdown(ev),
-    soon = ev.date && diffDays(ev.date) >= 0 && diffDays(ev.date) <= 7;
-  return React.createElement(
-    "div",
-    {
-      className: "card p-4 flex flex-col gap-3 " + (soon || c.live ? "hot" : ""),
-      style: c.past ? { opacity: 0.55 } : null,
+function greet(d = new Date()) {
+  const h = d.getHours();
+  return h < 4 ? "Dobrou noc" : h < 10 ? "Dobré ráno" : h < 18 ? "Dobrý den" : h < 22 ? "Dobrý večer" : "Dobrou noc";
+}
+const plural = (n, one, few, many) => (n === 1 ? one : n >= 2 && n <= 4 ? few : many);
+// Jedna věta s tím nejdůležitějším z dneška: testy na zítra, úkoly po termínu, nebo nejbližší událost.
+function todayFinding({ events, tests, tasks }) {
+  const tTom = tests.filter((t) => !t.done && t.date && diffDays(t.date) === 1),
+    tToday = tests.filter((t) => !t.done && t.date && diffDays(t.date) === 0),
+    late = tasks.filter((t) => !t.done && t.due && diffDays(t.due) < 0).length,
+    dueToday = tasks.filter((t) => !t.done && t.due && diffDays(t.due) === 0).length,
+    next = events
+      .filter((e) => e.date && diffDays(e.date) >= 0)
+      .sort((a, b) => a.date.localeCompare(b.date))[0],
+    parts = [];
+  tToday.length && parts.push(`Dnes píšeš: ${tToday.map((t) => t.subject).join(", ")}.`);
+  tTom.length && parts.push(`Zítra ${tTom.length === 1 ? "tě čeká test" : "tě čekají testy"}: ${tTom.map((t) => t.subject).join(", ")}.`);
+  late && parts.push(`${late} ${plural(late, "úkol je", "úkoly jsou", "úkolů je")} po termínu.`);
+  !late && dueToday && parts.push(`Dnes ${plural(dueToday, "máš 1 úkol", "máš " + dueToday + " úkoly", "máš " + dueToday + " úkolů")} s termínem.`);
+  if (next && parts.length < 2) {
+    const d = diffDays(next.date);
+    parts.push(d === 0 ? `Dnes: ${next.title}.` : d === 1 ? `Zítra: ${next.title}.` : `${next.title} za ${d} ${dny(d)}.`);
+  }
+  return parts.join(" ") || "Nic nehoří. Přidej si událost nebo test a uvidíš ho tady.";
+}
+// Dva týdny (tento a příští, od pondělí): události, testy a úkoly s termínem podle dne.
+// Na iPhonu jako seznam dní, ve kterých něco je.
+function DaysStrip({ events, tests, tasks }) {
+  const wide = useWide(),
+    mon = mondayOf(TODAY),
+    days = Array.from({ length: 14 }, (_, i) => addDays(mon, i)),
+    by = Object.fromEntries(days.map((d) => [d, []]));
+  events.forEach((e) => {
+    if (!e.date) return;
+    const last = e.end && e.end >= e.date ? e.end : e.date;
+    const first = e.date > TODAY ? e.date : TODAY,
+      t = e.end && e.end > e.date ? `${e.title} (${fmtShort(e.date)}–${fmtShort(e.end)})` : e.title;
+    days.forEach((d) => d >= e.date && d <= last && (wide || d === first) && by[d].push({ k: "e" + e.id, cls: "ev", t: wide ? e.title : t }));
+  });
+  tests.forEach((t) => !t.done && by[t.date] && by[t.date].push({ k: "t" + t.id, cls: "ts", t: "Test: " + testTitle(t) }));
+  tasks.forEach((t) => !t.done && t.due && by[t.due] && by[t.due].push({ k: "k" + t.id, cls: "tk", t: t.text }));
+  const dayName = (d) => {
+      const n = diffDays(d);
+      return n === 0 ? "dnes" : n === 1 ? "zítra" : parse(d).toLocaleDateString("cs-CZ", { weekday: "short" });
     },
-    React.createElement(
-      "div",
-      { className: "flex items-start justify-between gap-2" },
-      React.createElement(
-        "div",
-        { className: "flex items-center gap-2 text-muted" },
-        React.createElement(Icon, { name: ev.icon || "CalendarDays", size: 16 }),
-        React.createElement("span", { className: "label" }, ev.end ? "V\xEDcedenn\xED" : "Ud\xE1lost"),
-      ),
-      React.createElement(
-        "div",
-        { className: "flex -mr-2 -mt-1" },
-        React.createElement(
-          "button",
-          { className: "icon-btn", onClick: () => setEdit(!edit), "aria-label": "Upravit datum" },
-          React.createElement(Icon, { name: "Pencil", size: 14 }),
-        ),
-        React.createElement(
-          "button",
-          { className: "icon-btn danger", onClick: onDelete, "aria-label": "Smazat ud\xE1lost" },
-          React.createElement(Icon, { name: "Trash2", size: 14 }),
-        ),
-      ),
-    ),
-    React.createElement(
-      "div",
-      { className: "font-display font-semibold text-[17px] leading-snug min-w-0" },
-      ev.title,
-    ),
-    React.createElement(
-      "div",
-      { className: "flex items-baseline gap-2 mt-auto" },
-      React.createElement(
-        "span",
-        {
-          className:
-            "font-display font-bold tnum leading-none " +
-            (c.big.length > 3 ? "text-3xl" : "text-5xl") +
-            (soon || c.live ? " text-accent" : ""),
-        },
-        c.big,
-      ),
-      React.createElement("span", { className: "text-muted text-sm" }, c.unit),
-    ),
-    React.createElement(
-      "div",
-      { className: "text-xs text-muted font-mono" },
-      c.note,
-      ev.date &&
-        React.createElement(
-          React.Fragment,
-          null,
-          " \xB7 ",
-          fmtShort(ev.date),
-          ev.end ? "\u2013" + fmtShort(ev.end) : "",
-          ev.from ? ` \xB7 ${ev.from}\u2013${ev.to}` : "",
-        ),
-    ),
-    !c.past &&
-      React.createElement(
-        "div",
-        null,
-        React.createElement(GCalButton, {
-          title: ev.title,
-          date: ev.date,
-          end: ev.end,
-          from: ev.from,
-          to: ev.to,
-        }),
-      ),
-    edit &&
-      React.createElement(
-        "div",
-        { className: "grid grid-cols-2 gap-2" },
-        React.createElement(
-          "label",
-          { className: "flex flex-col gap-1" },
-          React.createElement("span", { className: "label" }, "Od"),
-          React.createElement("input", {
-            id: "ev-d-" + ev.id,
-            type: "date",
-            className: "field",
-            value: ev.date,
-            onChange: (e) => onChange({ ...ev, date: e.target.value }),
-          }),
-        ),
-        React.createElement(
-          "label",
-          { className: "flex flex-col gap-1" },
-          React.createElement("span", { className: "label" }, "Do (voliteln\xE9)"),
-          React.createElement("input", {
-            id: "ev-e-" + ev.id,
-            type: "date",
-            className: "field",
-            value: ev.end || "",
-            onChange: (e) => onChange({ ...ev, end: e.target.value }),
-          }),
-        ),
-      ),
+    legend = (
+      <span className="label flex items-center gap-3">
+        <span className="flex items-center gap-1.5"><span className="dot" style={{ background: "var(--accent)" }} />událost</span>
+        <span className="flex items-center gap-1.5"><span className="dot" style={{ background: "var(--bg)", boxShadow: "inset 0 0 0 1.5px var(--accent)" }} />test</span>
+        <span className="flex items-center gap-1.5"><span className="dot" style={{ background: "var(--control)" }} />úkol</span>
+      </span>
+    );
+  if (!wide) {
+    const agenda = days.filter((d) => d >= TODAY && by[d].length);
+    return (
+      <section>
+        <SectionHead title="Příštích 14 dní">{legend}</SectionHead>
+        {agenda.length === 0 ? (
+          <Empty>Dva týdny bez testů, událostí i termínů.</Empty>
+        ) : (
+          <div className="tl">
+            {agenda.map((d) => (
+              <div key={d} className={"td" + (diffDays(d) === 0 ? " now" : "")}>
+                <div className="bb">
+                  <span>{diffDays(d) === 0 ? "dnes" : parse(d).toLocaleDateString("cs-CZ", { weekday: "short" })}</span>
+                  <b className="tnum">{parse(d).getDate()}.</b>
+                </div>
+                <div className="card days-ag">
+                  {by[d].map((x) => (
+                    <div key={x.k} className={"it " + x.cls}>
+                      <span>{x.t}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    );
+  }
+  return (
+    <section>
+      <SectionHead title="Tento a příští týden">{legend}</SectionHead>
+      <div className="card overflow-hidden">
+        <div className="days">
+          {days.map((d) => {
+            const dt = parse(d),
+              wd = dt.getDay(),
+              n = diffDays(d),
+              items = by[d],
+              shown = items.slice(0, 3);
+            return (
+              <div key={d} className={(wd === 0 || wd === 6 ? "we " : "") + (n === 0 ? "today " : "") + (n < 0 ? "past" : "")}>
+                <div className="dn">
+                  <b>{dt.getDate()}.</b>
+                  {dayName(d)}
+                </div>
+                {shown.map((x) => (
+                  <div key={x.k} className={"it " + x.cls} title={x.t}>
+                    <span>{x.t}</span>
+                  </div>
+                ))}
+                {items.length > 3 && <div className="label">+{items.length - 3} další</div>}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </section>
   );
 }
-function PlanTab({ events, setEvents, tests, setTests }) {
-  const [newEv, setNewEv] = useState({ title: "", date: "" }),
+function EventRow({ ev, onChange, onDelete }) {
+  const [edit, setEdit] = useState(!ev.date),
+    c = countdown(ev),
+    soon = ev.date && diffDays(ev.date) >= 0 && diffDays(ev.date) <= 7,
+    hi = soon || c.live,
+    word = isNaN(Number(c.big));
+  return (
+    <div className={"row flex flex-wrap items-center gap-x-4 gap-y-3 " + (hi ? "hot" : "")} style={c.past ? { opacity: 0.55 } : null}>
+      <div className="w-[64px] sm:w-[76px] flex-none" style={hi ? { color: "var(--accent)" } : null}>
+        <div className={word ? "cd-word" : "cd-big"}>{word ? c.big.toLowerCase() : c.big}</div>
+        {c.unit && <div className="text-[13px] text-muted mt-1">{c.unit.startsWith(".") ? "den akce" : c.unit}</div>}
+      </div>
+      <div className="flex-1 min-w-[150px]">
+        <div className="font-medium text-[15.5px] leading-snug break-words">{ev.title}</div>
+        <div className="text-[13px] text-muted mt-0.5 tnum">
+          {ev.date ? fmtDay(ev.date) : "Bez data"}
+          {ev.end ? " – " + fmtShort(ev.end) : ""}
+          {ev.from ? ` · ${ev.from}–${ev.to}` : ""}
+          {c.live && c.note ? " · " + c.note : ""}
+        </div>
+      </div>
+      <div className="flex items-center gap-1 -mr-2">
+        {!c.past && ev.date && (
+          <span className="hidden sm:inline-flex mr-1">
+            <GCalButton title={ev.title} date={ev.date} end={ev.end} from={ev.from} to={ev.to} />
+          </span>
+        )}
+        <button type="button" className="icon-btn" onClick={() => setEdit(!edit)} aria-label={"Upravit datum: " + ev.title} title="Upravit datum">
+          <Icon name="Pencil" size={15} />
+        </button>
+        <DelBtn label={"Smazat událost " + ev.title} onClick={onDelete} />
+      </div>
+      {edit && (
+        <div className="grid grid-cols-2 gap-2 w-full sm:pl-[92px]">
+          <label className="flex flex-col gap-1">
+            <span className="label">Od</span>
+            <input id={"ev-d-" + ev.id} type="date" className="field" value={ev.date} onChange={(e) => onChange({ ...ev, date: e.target.value })} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="label">Do (nepovinné)</span>
+            <input id={"ev-e-" + ev.id} type="date" className="field" value={ev.end || ""} onChange={(e) => onChange({ ...ev, end: e.target.value })} />
+          </label>
+        </div>
+      )}
+    </div>
+  );
+}
+function PlanTab({ events, setEvents, tests, setTests, tasks }) {
+  const wide = useWide(),
+    [newEv, setNewEv] = useState({ title: "", date: "" }),
     [f, setF] = useState({ subject: "", date: "", weight: 10 }),
     sortedEvents = useMemo(
       () =>
@@ -891,931 +1057,588 @@ function PlanTab({ events, setEvents, tests, setTests }) {
       [events],
     ),
     addEvent = (e) => {
-      (e.preventDefault(),
-        newEv.title.trim() &&
-          (setEvents([
-            ...events,
-            { id: uid(), title: newEv.title.trim(), date: newEv.date, icon: "CalendarDays" },
-          ]),
-          setNewEv({ title: "", date: "" })));
+      e.preventDefault();
+      newEv.title.trim() &&
+        (setEvents([...events, { id: uid(), title: newEv.title.trim(), date: newEv.date, icon: "CalendarDays" }]),
+        setNewEv({ title: "", date: "" }));
     },
     addTest = (e) => {
-      (e.preventDefault(),
-        !(!f.subject || !f.date) &&
-          (setTests([
-            ...tests,
-            { id: uid(), subject: f.subject, topic: "", date: f.date, weight: clampW(f.weight), done: !1 },
-          ]),
-          setF({ ...f, subject: "", date: "" })));
+      e.preventDefault();
+      !(!f.subject || !f.date) &&
+        (setTests([...tests, { id: uid(), subject: f.subject, topic: "", date: f.date, weight: clampW(f.weight), done: !1 }]),
+        setF({ ...f, subject: "", date: "" }));
     },
+    delEvent = (ev) =>
+      del({ what: "událost", name: ev.title }, () => setEvents((p) => p.filter((x) => x.id !== ev.id)), () => setEvents((p) => [...p, ev])),
+    delTest = (t) =>
+      del({ what: "test", name: testTitle(t) }, () => setTests((p) => p.filter((x) => x.id !== t.id)), () => setTests((p) => [...p, t])),
     open = tests.filter((t) => !t.done).sort((a, b) => a.date.localeCompare(b.date)),
-    groups = [];
+    groups = [],
+    now = new Date();
+  open.forEach((t) => {
+    const g = groups[groups.length - 1];
+    g && g.date === t.date ? g.items.push(t) : groups.push({ date: t.date, items: [t] });
+  });
   return (
-    open.forEach((t) => {
-      const g = groups[groups.length - 1];
-      g && g.date === t.date ? g.items.push(t) : groups.push({ date: t.date, items: [t] });
-    }),
-    React.createElement(
-      "div",
-      { className: "flex flex-col gap-10" },
-      React.createElement(
-        "section",
-        null,
-        React.createElement(SectionHead, {
-          icon: "Timer",
-          title: "Odpo\u010Det kl\xED\u010Dov\xFDch ud\xE1lost\xED",
-        }),
-        React.createElement(
-          "div",
-          { className: "grid gap-3 sm:grid-cols-2 lg:grid-cols-3" },
-          sortedEvents.map((ev) =>
-            React.createElement(EventCard, {
-              key: ev.id,
-              ev,
-              onChange: (n) => setEvents(events.map((x) => (x.id === ev.id ? n : x))),
-              onDelete: () => setEvents(events.filter((x) => x.id !== ev.id)),
-            }),
-          ),
-        ),
-        React.createElement(
-          "form",
-          { onSubmit: addEvent, className: "mt-3 flex flex-wrap gap-2" },
-          React.createElement("input", {
-            id: "ev-new-title",
-            className: "field flex-1",
-            style: { minWidth: 180 },
-            placeholder: "Nov\xE1 ud\xE1lost (nap\u0159. P\u0159ed\xE1vka zak\xE1zky)",
-            value: newEv.title,
-            onChange: (e) => setNewEv({ ...newEv, title: e.target.value }),
-          }),
-          React.createElement("input", {
-            id: "ev-new-date",
-            type: "date",
-            className: "field",
-            style: { width: "auto" },
-            value: newEv.date,
-            onChange: (e) => setNewEv({ ...newEv, date: e.target.value }),
-          }),
-          React.createElement(
-            "button",
-            { className: "btn", type: "submit" },
-            React.createElement(Icon, { name: "Plus", size: 15 }),
-            "P\u0159idat ud\xE1lost",
-          ),
-        ),
-      ),
-      React.createElement(
-        "section",
-        null,
-        React.createElement(
-          SectionHead,
-          { icon: "GraduationCap", title: "\u0160koln\xED testy a zkou\u0161en\xED" },
-          React.createElement("span", { className: "label" }, open.length, " p\u0159ed tebou"),
-        ),
-        React.createElement(
-          "div",
-          { className: "grid gap-6 lg:grid-cols-[320px_1fr]" },
-          React.createElement(
-            "form",
-            { onSubmit: addTest, className: "card p-4 flex flex-col gap-4 self-start" },
-            React.createElement("div", { className: "label" }, "Rychle p\u0159idat test"),
-            React.createElement(
-              "label",
-              { className: "flex flex-col gap-1" },
-              React.createElement("span", { className: "label" }, "P\u0159edm\u011Bt"),
-              React.createElement(
-                "select",
-                {
-                  id: "t-subject",
-                  className: "field",
-                  value: f.subject,
-                  onChange: (e) => setF({ ...f, subject: e.target.value }),
-                },
-                React.createElement("option", { value: "", disabled: !0 }, "Vyberte p\u0159edm\u011Bt\u2026"),
-                PREDMETY.map((p) => React.createElement("option", { key: p, value: p }, p)),
-              ),
-            ),
-            React.createElement(
-              "label",
-              { className: "flex flex-col gap-1" },
-              React.createElement("span", { className: "label" }, "Datum testu"),
-              React.createElement("input", {
-                id: "t-date",
-                type: "date",
-                className: "field",
-                value: f.date,
-                onChange: (e) => setF({ ...f, date: e.target.value }),
-              }),
-            ),
-            React.createElement(
-              "div",
-              { className: "flex flex-col gap-1" },
-              React.createElement(
-                "label",
-                { htmlFor: "t-weight-range", className: "label flex justify-between" },
-                React.createElement("span", null, "V\xE1ha zn\xE1mky"),
-                React.createElement("span", { className: "text-accent font-bold tnum" }, f.weight),
-              ),
-              React.createElement(
-                "div",
-                { className: "flex items-center gap-3" },
-                React.createElement("input", {
-                  id: "t-weight-range",
-                  type: "range",
-                  min: "5",
-                  max: "80",
-                  step: "5",
-                  value: f.weight,
-                  onChange: (e) => setF({ ...f, weight: Number(e.target.value) }),
-                  className: "flex-1 min-w-0",
-                  style: { accentColor: "var(--accent)" },
-                }),
-                React.createElement("input", {
-                  id: "t-weight",
-                  type: "number",
-                  min: "5",
-                  max: "80",
-                  "aria-label": "V\xE1ha zn\xE1mky",
-                  className: "field tnum text-center",
-                  style: { width: 64 },
-                  value: f.weight,
-                  onChange: (e) =>
-                    setF({ ...f, weight: e.target.value === "" ? "" : Number(e.target.value) }),
-                  onBlur: () => setF((p) => ({ ...p, weight: clampW(p.weight) })),
-                }),
-              ),
-            ),
-            React.createElement(
-              "button",
-              {
-                className: "btn btn-primary justify-center",
-                type: "submit",
-                disabled: !f.subject || !f.date,
-                style: !f.subject || !f.date ? { opacity: 0.45, cursor: "not-allowed" } : null,
-              },
-              React.createElement(Icon, { name: "Plus", size: 15 }),
-              "P\u0159idat test",
-            ),
-          ),
-          React.createElement(
-            "div",
-            { className: "flex flex-col gap-5 min-w-0" },
-            groups.length === 0 &&
-              React.createElement(
-                Empty,
-                { icon: "CalendarCheck" },
-                "\u017D\xE1dn\xFD test na obzoru. P\u0159idej ho vlevo a se\u0159ad\xED se sem podle data. Testy na dne\u0161ek a z\xEDt\u0159ek se zv\xFDrazn\xED.",
-              ),
-            groups.map((g) => {
-              const d = diffDays(g.date),
-                badge = d === 0 ? "DNES" : d === 1 ? "Z\xCDTRA" : d < 0 ? "PROB\u011AHLO?" : null;
-              return React.createElement(
-                "div",
-                { key: g.date },
-                React.createElement(
-                  "div",
-                  { className: "flex items-center gap-2 mb-2" },
-                  React.createElement(
-                    "span",
-                    { className: "font-display font-semibold capitalize" },
-                    fmtDay(g.date),
-                  ),
-                  badge
-                    ? React.createElement(
-                        "span",
-                        { className: "chip " + (d < 0 ? "chip-hi" : "chip-solid") },
-                        badge,
-                      )
-                    : React.createElement("span", { className: "label" }, "za ", d, " ", dny(d)),
-                ),
-                React.createElement(
-                  "div",
-                  { className: "flex flex-col gap-2" },
-                  g.items.map((t) => {
-                    const w = weightInfo(t.weight);
-                    return React.createElement(
-                      "div",
-                      {
-                        key: t.id,
-                        className: "card p-3 flex items-center gap-3 " + (d >= 0 && d <= 1 ? "hot" : ""),
-                      },
-                      React.createElement(Check, {
-                        on: !1,
-                        onClick: () => {
-                          (setTests((p) => p.filter((x) => x.id !== t.id)),
-                            toast("Test hotov\xFD: " + testTitle(t), () => setTests((p) => [...p, t])));
-                        },
-                        label: "Ozna\u010Dit jako napsan\xFD",
-                      }),
-                      React.createElement(
-                        "div",
-                        { className: "flex-1 min-w-0" },
-                        React.createElement("div", { className: "font-medium break-words" }, testTitle(t)),
-                        React.createElement(
-                          "div",
-                          { className: "flex flex-wrap gap-1.5 mt-1" },
-                          React.createElement("span", { className: "chip " + w.cls }, w.short),
-                          React.createElement(GCalButton, {
-                            title: `Test: ${testTitle(t)}`,
-                            date: t.date,
-                            details: `P\u0159edm\u011Bt: ${t.subject}${
-                              t.topic
-                                ? `
-T\xE9ma: ${t.topic}`
-                                : ""
-                            }
-V\xE1ha: ${w.label}`,
-                          }),
-                        ),
-                      ),
-                      React.createElement(
-                        "button",
-                        {
-                          className: "icon-btn danger",
-                          onClick: () => setTests(tests.filter((x) => x.id !== t.id)),
-                          "aria-label": "Smazat test",
-                        },
-                        React.createElement(Icon, { name: "Trash2", size: 15 }),
-                      ),
-                    );
-                  }),
-                ),
-              );
-            }),
-          ),
-        ),
-      ),
-    )
+    <div className="flex flex-col gap-9">
+      <PageTitle
+        title="Časová osa"
+        sub={
+          <>
+            <span className="text-fg">{todayFinding({ events, tests, tasks })}</span>
+            <br />
+            {now.toLocaleDateString("cs-CZ", { weekday: "long", day: "numeric", month: "long" })} · týden {isoWeek(now)}
+            {deviceTZ() !== HOME_TZ ? " · místní čas " + tzCity(deviceTZ()) : ""}
+          </>
+        }
+      />
+      <DaysStrip events={events} tests={tests} tasks={tasks} />
+      <section>
+        <SectionHead title="Odpočty">
+          <span className="label">{sortedEvents.length} {plural(sortedEvents.length, "událost", "události", "událostí")}</span>
+        </SectionHead>
+        <div className="card">
+          {sortedEvents.length > 0 && (
+            <div className="list">
+              {sortedEvents.map((ev) => (
+                <EventRow
+                  key={ev.id}
+                  ev={ev}
+                  onChange={(n) => setEvents((p) => p.map((x) => (x.id === ev.id ? n : x)))}
+                  onDelete={() => delEvent(ev)}
+                />
+              ))}
+            </div>
+          )}
+          <form onSubmit={addEvent} className={"grid gap-2 grid-cols-[1fr_auto] sm:grid-cols-[1fr_190px_auto] items-end p-4 sm:px-5 " + (sortedEvents.length ? "border-t border-line" : "")}>
+            <label className="flex flex-col gap-1 min-w-0 col-span-2 sm:col-span-1">
+              <span className="label">Nová událost</span>
+              <input
+                id="ev-new-title"
+                className="field"
+                placeholder="třeba Předávka zakázky"
+                value={newEv.title}
+                onChange={(e) => setNewEv({ ...newEv, title: e.target.value })}
+              />
+            </label>
+            <label className="flex flex-col gap-1 min-w-0">
+              <span className="label">Datum</span>
+              <input id="ev-new-date" type="date" className="field" value={newEv.date} onChange={(e) => setNewEv({ ...newEv, date: e.target.value })} />
+            </label>
+            <button className="btn btn-primary" style={{ height: 42 }} type="submit" disabled={!newEv.title.trim()}>
+              <Icon name="Plus" size={15} />
+              Přidat
+            </button>
+          </form>
+        </div>
+      </section>
+      <section>
+        <SectionHead title="Školní testy a zkoušení">
+          <span className="label">
+            {open.length} {plural(open.length, "test", "testy", "testů")} před tebou
+          </span>
+        </SectionHead>
+        <div className="grid gap-4 lg:grid-cols-[300px_1fr] items-start">
+          <Composer label="Přidat test">
+            <form onSubmit={addTest} className="card p-5 flex flex-col gap-4">
+              <label className="flex flex-col gap-1">
+                <span className="label">Předmět</span>
+                <select id="t-subject" className="field" value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })}>
+                  <option value="" disabled>
+                    Vyber předmět…
+                  </option>
+                  {PREDMETY.map((p) => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="label">Datum testu</span>
+                <input id="t-date" type="date" className="field" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} />
+              </label>
+              <div className="flex flex-col gap-1">
+                <label htmlFor="t-weight-range" className="label">
+                  Váha známky
+                </label>
+                <div className="flex items-center gap-3">
+                  <input
+                    id="t-weight-range"
+                    type="range"
+                    min="5"
+                    max="80"
+                    step="5"
+                    value={f.weight}
+                    onChange={(e) => setF({ ...f, weight: Number(e.target.value) })}
+                    className="flex-1 min-w-0"
+                  />
+                  <input
+                    id="t-weight"
+                    type="number"
+                    min="5"
+                    max="80"
+                    aria-label="Váha známky"
+                    className="field tnum text-center"
+                    style={{ width: 68 }}
+                    value={f.weight}
+                    onChange={(e) => setF({ ...f, weight: e.target.value === "" ? "" : Number(e.target.value) })}
+                    onBlur={() => setF((p) => ({ ...p, weight: clampW(p.weight) }))}
+                  />
+                </div>
+              </div>
+              <button className="btn btn-primary" type="submit" disabled={!f.subject || !f.date}>
+                <Icon name="Plus" size={15} />
+                Přidat test
+              </button>
+            </form>
+          </Composer>
+          <div className="min-w-0">
+            {groups.length === 0 ? (
+              <Empty>Žádný test na obzoru. Přidej ho a seřadí se sem podle data. Testy na dnešek a zítřek se zvýrazní.</Empty>
+            ) : (
+              <div className="card py-1">
+                {groups.map((g, gi) => {
+                  const d = diffDays(g.date),
+                    badge = d === 0 ? "dnes" : d === 1 ? "zítra" : d < 0 ? "proběhlo?" : `za ${d} ${dny(d)}`;
+                  return (
+                    <div key={g.date} className={gi ? "border-t border-line" : ""}>
+                      <div className="flex items-center gap-2 px-4 sm:px-5 pt-4 pb-1">
+                        <span className="text-[13px] font-semibold first-up">{fmtDay(g.date)}</span>
+                        <span className={"chip " + (d < 0 ? "chip-hi" : d <= 1 ? "chip-ok" : "")}>{badge}</span>
+                      </div>
+                      {g.items.map((t) => {
+                        const w = weightInfo(t.weight);
+                        return (
+                          <div key={t.id} className="flex items-center gap-3 px-4 sm:px-5 py-2.5">
+                            <Check
+                              on={!1}
+                              onClick={() => {
+                                setTests((p) => p.filter((x) => x.id !== t.id));
+                                toast("Test hotový: " + testTitle(t), () => setTests((p) => [...p, t]));
+                              }}
+                              label={"Označit jako napsaný: " + testTitle(t)}
+                            />
+                            <div className="flex-1 min-w-0">
+                              <div className="font-medium break-words">{testTitle(t)}</div>
+                              <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                <span className={"chip " + w.cls}>{w.short}</span>
+                                {wide && (
+                                <GCalButton
+                                  title={`Test: ${testTitle(t)}`}
+                                  date={t.date}
+                                  details={`Předmět: ${t.subject}${t.topic ? `\nTéma: ${t.topic}` : ""}\nVáha: ${w.label}`}
+                                />
+                                )}
+                              </div>
+                            </div>
+                            <div className="flex items-center -mr-2">
+                              {!wide && <GCalButton icon title={`Test: ${testTitle(t)}`} date={t.date} details={`Předmět: ${t.subject}${t.topic ? `\nTéma: ${t.topic}` : ""}\nVáha: ${w.label}`} />}
+                              <DelBtn label={"Smazat test " + testTitle(t)} onClick={() => delTest(t)} />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+    </div>
   );
 }
 function TodoTab({ tasks, setTasks }) {
-  const [cat, setCat] = useState("all"),
+  const wide = useWide(),
+    [cat, setCat] = useState("all"),
     [f, setF] = useState({ text: "", cat: "skola", due: "", prio: "mid" }),
     add = (e) => {
-      (e.preventDefault(),
-        f.text.trim() &&
-          (setTasks([{ id: uid(), ...f, text: f.text.trim(), done: !1 }, ...tasks]),
-          setF({ ...f, text: "", due: "" })));
+      e.preventDefault();
+      f.text.trim() && (setTasks([{ id: uid(), ...f, text: f.text.trim(), done: !1 }, ...tasks]), setF({ ...f, text: "", due: "" }));
     },
     list = tasks
       .filter((t) => cat === "all" || t.cat === cat)
       .filter((t) => !t.done)
-      .sort(
-        (a, b) => PRIO[a.prio].rank - PRIO[b.prio].rank || (a.due || "9999").localeCompare(b.due || "9999"),
-      ),
-    counts = Object.fromEntries(
-      TASK_CATS.map((c) => [c.id, tasks.filter((t) => t.cat === c.id && !t.done).length]),
-    ),
-    urgent = tasks.filter((t) => !t.done && t.due && diffDays(t.due) <= 1).length;
-  return React.createElement(
-    "div",
-    { className: "flex flex-col gap-6" },
-    React.createElement(
-      SectionHead,
-      { icon: "ListTodo", title: "Co te\u010F d\u011Blat" },
-      React.createElement(
-        "span",
-        { className: "label" },
-        tasks.filter((t) => !t.done).length,
-        " aktivn\xEDch \xB7 ",
-        urgent,
-        " ho\u0159\xED (dnes/z\xEDtra/po term\xEDnu)",
-      ),
-    ),
-    React.createElement(
-      "form",
-      { onSubmit: add, className: "card p-4 grid gap-3 md:grid-cols-[1fr_auto_auto_auto_auto] items-end" },
-      React.createElement(
-        "label",
-        { className: "flex flex-col gap-1 min-w-0" },
-        React.createElement("span", { className: "label" }, "\xDAkol"),
-        React.createElement("input", {
-          id: "task-text",
-          className: "field",
-          placeholder: "Co je pot\u0159eba ud\u011Blat?",
-          value: f.text,
-          onChange: (e) => setF({ ...f, text: e.target.value }),
-        }),
-      ),
-      React.createElement(
-        "label",
-        { className: "flex flex-col gap-1" },
-        React.createElement("span", { className: "label" }, "Kategorie"),
-        React.createElement(
-          "select",
-          {
-            id: "task-cat",
-            className: "field",
-            value: f.cat,
-            onChange: (e) => setF({ ...f, cat: e.target.value }),
-          },
-          TASK_CATS.map((c) => React.createElement("option", { key: c.id, value: c.id }, c.label)),
-        ),
-      ),
-      React.createElement(
-        "label",
-        { className: "flex flex-col gap-1" },
-        React.createElement("span", { className: "label" }, "Term\xEDn"),
-        React.createElement("input", {
-          id: "task-due",
-          type: "date",
-          className: "field",
-          value: f.due,
-          onChange: (e) => setF({ ...f, due: e.target.value }),
-        }),
-      ),
-      React.createElement(
-        "label",
-        { className: "flex flex-col gap-1" },
-        React.createElement("span", { className: "label" }, "Priorita"),
-        React.createElement(
-          "select",
-          {
-            id: "task-prio",
-            className: "field",
-            value: f.prio,
-            onChange: (e) => setF({ ...f, prio: e.target.value }),
-          },
-          Object.entries(PRIO).map(([k, p]) => React.createElement("option", { key: k, value: k }, p.label)),
-        ),
-      ),
-      React.createElement(
-        "button",
-        { className: "btn btn-primary justify-center", type: "submit" },
-        React.createElement(Icon, { name: "Plus", size: 15 }),
-        "P\u0159idat",
-      ),
-    ),
-    React.createElement(
-      "div",
-      { className: "flex flex-wrap items-center justify-between gap-3" },
-      React.createElement(
-        "div",
-        { className: "scroll-x max-w-full" },
-        React.createElement(
-          "div",
-          { className: "flex gap-2 w-max" },
-          React.createElement(
-            "button",
-            {
-              className: "chip " + (cat === "all" ? "chip-solid" : ""),
-              style: { padding: "6px 12px" },
-              onClick: () => setCat("all"),
-            },
-            "V\u0161e",
-          ),
-          TASK_CATS.map((c) =>
-            React.createElement(
-              "button",
-              {
-                key: c.id,
-                className: "chip " + (cat === c.id ? "chip-solid" : ""),
-                style: { padding: "6px 12px" },
-                onClick: () => setCat(c.id),
-              },
-              React.createElement(Icon, { name: c.icon, size: 13 }),
-              c.label,
-              React.createElement("span", { className: "opacity-70" }, counts[c.id]),
-            ),
-          ),
-        ),
-      ),
-    ),
-    React.createElement(
-      "div",
-      { className: "flex flex-col gap-2" },
-      list.length === 0 &&
-        React.createElement(
-          Empty,
-          { icon: "CheckCircle2" },
-          "Tady je \u010Disto. P\u0159idej \xFAkol naho\u0159e.",
-        ),
-      list.map((t) => {
-        const c = TASK_CATS.find((x) => x.id === t.cat),
-          d = t.due ? diffDays(t.due) : null,
-          dueCls = t.done ? "" : d !== null && d < 0 ? "chip-hi" : d !== null && d <= 1 ? "chip-mid" : "",
-          dueTxt =
-            d === null
-              ? null
-              : d === 0
-                ? "DNES"
-                : d === 1
-                  ? "Z\xCDTRA"
-                  : d < 0
-                    ? `po term\xEDnu ${-d} ${dny(d)}`
-                    : fmtShort(t.due);
-        return React.createElement(
-          "div",
-          {
-            key: t.id,
-            className: "card p-3 flex items-center gap-3",
-            style: t.done ? { opacity: 0.65 } : null,
-          },
-          React.createElement(Check, {
-            on: !1,
-            onClick: () => {
-              (setTasks((p) => p.filter((x) => x.id !== t.id)),
-                toast("Hotovo: " + t.text, () => setTasks((p) => [t, ...p])));
-            },
-            label: "Ozna\u010Dit jako hotov\xE9",
-          }),
-          React.createElement(
-            "div",
-            { className: "flex-1 min-w-0" },
-            React.createElement(
-              "div",
-              { className: "break-words " + (t.done ? "done-text" : "font-medium") },
-              t.text,
-            ),
-            React.createElement(
-              "div",
-              { className: "flex flex-wrap gap-1.5 mt-1" },
-              React.createElement(
-                "span",
-                { className: "chip" },
-                React.createElement(Icon, { name: c.icon, size: 12 }),
-                c.label,
-              ),
-              React.createElement("span", { className: "chip " + PRIO[t.prio].cls }, PRIO[t.prio].label),
-              dueTxt &&
-                React.createElement(
-                  "span",
-                  { className: "chip " + dueCls },
-                  React.createElement(Icon, { name: "Clock", size: 12 }),
-                  dueTxt,
-                ),
-              !t.done &&
-                React.createElement(GCalButton, {
-                  title: t.text,
-                  date: t.due,
-                  details: `Kategorie: ${c.label}
-Priorita: ${PRIO[t.prio].label}`,
-                }),
-            ),
-          ),
-          React.createElement(
-            "button",
-            {
-              className: "icon-btn danger",
-              onClick: () => setTasks(tasks.filter((x) => x.id !== t.id)),
-              "aria-label": "Smazat \xFAkol",
-            },
-            React.createElement(Icon, { name: "Trash2", size: 15 }),
-          ),
-        );
-      }),
-    ),
+      .sort((a, b) => PRIO[a.prio].rank - PRIO[b.prio].rank || (a.due || "9999").localeCompare(b.due || "9999")),
+    // Nahoře velký: co hoří nejdřív podle termínu.
+    main = [...list].sort(byUrgency)[0],
+    counts = Object.fromEntries(TASK_CATS.map((c) => [c.id, tasks.filter((t) => t.cat === c.id && !t.done).length])),
+    activeN = tasks.filter((t) => !t.done).length,
+    late = tasks.filter((t) => !t.done && t.due && diffDays(t.due) < 0).length,
+    soon = tasks.filter((t) => !t.done && t.due && diffDays(t.due) >= 0 && diffDays(t.due) <= 1).length,
+    delTask = (t) =>
+      del({ what: "úkol", name: t.text }, () => setTasks((p) => p.filter((x) => x.id !== t.id)), () => setTasks((p) => [t, ...p]));
+  return (
+    <div className="flex flex-col gap-6">
+      <PageTitle
+        title="Co teď dělat"
+        sub={
+          activeN === 0 ? (
+            "Žádný otevřený úkol."
+          ) : (
+            <>
+              {activeN} {plural(activeN, "otevřený úkol", "otevřené úkoly", "otevřených úkolů")}
+              {late > 0 && (
+                <>
+                  {" · "}
+                  <b style={{ color: "var(--danger)" }}>{late} po termínu</b>
+                </>
+              )}
+              {soon > 0 && (
+                <>
+                  {" · "}
+                  <b>{soon} na dnes a zítra</b>
+                </>
+              )}
+            </>
+          )
+        }
+      />
+      {cat === "all" && list.length > 0 && <FocusCard task={main} setTasks={setTasks} left={list.length} />}
+      <Composer label="Nový úkol">
+        <form onSubmit={add} className="card p-4 sm:p-5 grid gap-3 md:grid-cols-[1fr_auto_auto_auto_auto] items-end">
+          <label className="flex flex-col gap-1 min-w-0">
+            <span className="label">Úkol</span>
+            <input id="task-text" className="field" placeholder="Co je potřeba udělat?" value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="label">Kategorie</span>
+            <select id="task-cat" className="field" value={f.cat} onChange={(e) => setF({ ...f, cat: e.target.value })}>
+              {TASK_CATS.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="label">Termín</span>
+            <input id="task-due" type="date" className="field" value={f.due} onChange={(e) => setF({ ...f, due: e.target.value })} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="label">Priorita</span>
+            <select id="task-prio" className="field" value={f.prio} onChange={(e) => setF({ ...f, prio: e.target.value })}>
+              {Object.entries(PRIO).map(([k, p]) => (
+                <option key={k} value={k}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button className="btn btn-primary" style={{ height: 42 }} type="submit" disabled={!f.text.trim()}>
+            <Icon name="Plus" size={15} />
+            Přidat
+          </button>
+        </form>
+      </Composer>
+      <div className="scroll-x">
+        <div className="flex gap-2 w-max">
+          <button className={"chip " + (cat === "all" ? "chip-solid" : "")} style={{ padding: "5px 12px" }} aria-pressed={cat === "all"} onClick={() => setCat("all")}>
+            Vše <span className="opacity-70 tnum">{activeN}</span>
+          </button>
+          {TASK_CATS.map((c) => (
+            <button
+              key={c.id}
+              className={"chip " + (cat === c.id ? "chip-solid" : "")}
+              style={{ padding: "5px 12px" }}
+              aria-pressed={cat === c.id}
+              onClick={() => setCat(c.id)}
+            >
+              {c.label} <span className="opacity-70 tnum">{counts[c.id]}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      {cat === "all" && list.length === 1 ? null : list.length === 0 ? (
+        <Empty>{cat === "all" ? "Tady je čisto. Přidej úkol nahoře." : "V téhle kategorii nic otevřeného není."}</Empty>
+      ) : (
+        <div className="card list">
+          {list.filter((t) => cat !== "all" || t.id !== main.id).map((t) => {
+            const c = TASK_CATS.find((x) => x.id === t.cat) || TASK_CATS[0],
+              d = t.due ? diffDays(t.due) : null,
+              dueCls = d !== null && d < 0 ? "chip-hi" : d !== null && d <= 1 ? "chip-mid" : "",
+              dueTxt = d === null ? null : d === 0 ? "dnes" : d === 1 ? "zítra" : d < 0 ? `po termínu ${-d} ${dny(d)}` : fmtShort(t.due);
+            return (
+              <div key={t.id} className="row flex items-center gap-3">
+                <Check
+                  on={!1}
+                  onClick={() => {
+                    setTasks((p) => p.filter((x) => x.id !== t.id));
+                    toast("Hotovo: " + t.text, () => setTasks((p) => [t, ...p]));
+                  }}
+                  label={"Označit jako hotové: " + t.text}
+                />
+                <div className="flex-1 min-w-0">
+                  <div className="font-medium break-words">{t.text}</div>
+                  <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                    {dueTxt && <span className={"chip tnum " + dueCls}>{dueTxt}</span>}
+                    {t.prio === "high" && <span className="chip chip-hi">Vysoká priorita</span>}
+                    {t.prio === "low" && <span className="chip">Nízká priorita</span>}
+                    <span className="text-[12.5px] text-muted px-1">{c.label}</span>
+                    {t.due && wide && <GCalButton title={t.text} date={t.due} details={`Kategorie: ${c.label}\nPriorita: ${PRIO[t.prio].label}`} />}
+                  </div>
+                </div>
+                <div className="flex items-center -mr-2">
+                  {t.due && !wide && <GCalButton icon title={t.text} date={t.due} details={`Kategorie: ${c.label}\nPriorita: ${PRIO[t.prio].label}`} />}
+                  <DelBtn label={"Smazat úkol " + t.text} onClick={() => delTask(t)} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }
 const monthly = (s) => (s.period === "y" ? (Number(s.price) || 0) / 12 : Number(s.price) || 0);
 function ShopTab({ shop, setShop, subs, setSubs }) {
-  const [f, setF] = useState({ name: "", cat: "tech", price: "", must: !0, status: "wait" }),
+  const wide = useWide("(min-width: 900px)"),
+    [f, setF] = useState({ name: "", cat: "tech", price: "", must: !0, status: "wait" }),
     [sf, setSf] = useState({ name: "", price: "", period: "m" });
   useEffect(() => {
-    shop.some((i) => i.status === "now") &&
-      setShop((p) => p.map((i) => (i.status === "now" ? { ...i, status: "wait" } : i)));
+    shop.some((i) => i.status === "now") && setShop((p) => p.map((i) => (i.status === "now" ? { ...i, status: "wait" } : i)));
   }, []);
   const active = shop.filter((i) => i.status !== "bought"),
-    bought = shop
-      .filter((i) => i.status === "bought")
-      .sort((a, b) => (b.boughtAt || "").localeCompare(a.boughtAt || "")),
+    bought = shop.filter((i) => i.status === "bought").sort((a, b) => (b.boughtAt || "").localeCompare(a.boughtAt || "")),
     sum = (list) => list.reduce((s, i) => s + (Number(i.price) || 0), 0),
     subMonth = Math.round(subs.reduce((s, x) => s + monthly(x), 0)),
     add = (e) => {
-      (e.preventDefault(),
-        f.name.trim() &&
-          (setShop([...shop, { id: uid(), ...f, name: f.name.trim(), price: Number(f.price) || 0 }]),
-          setF({ ...f, name: "", price: "" })));
+      e.preventDefault();
+      f.name.trim() && (setShop([...shop, { id: uid(), ...f, name: f.name.trim(), price: Number(f.price) || 0 }]), setF({ ...f, name: "", price: "" }));
     },
     addSub = (e) => {
-      (e.preventDefault(),
-        sf.name.trim() &&
-          (setSubs([
-            ...subs,
-            { id: uid(), name: sf.name.trim(), price: Number(sf.price) || 0, period: sf.period },
-          ]),
-          setSf({ ...sf, name: "", price: "" })));
+      e.preventDefault();
+      sf.name.trim() &&
+        (setSubs([...subs, { id: uid(), name: sf.name.trim(), price: Number(sf.price) || 0, period: sf.period }]), setSf({ ...sf, name: "", price: "" }));
     },
     upd = (id, patch) => setShop((p) => p.map((i) => (i.id === id ? { ...i, ...patch } : i))),
     setStatus = (i, st) => {
       st === "bought"
         ? (upd(i.id, { status: "bought", boughtAt: TODAY }),
-          toast("Koupeno: " + i.name + " \u2192 Koupeno v minulosti", () =>
-            upd(i.id, { status: i.status, boughtAt: void 0 }),
-          ))
+          toast("Koupeno: " + i.name, () => upd(i.id, { status: i.status, boughtAt: void 0 })))
         : upd(i.id, { status: st });
-    };
-  return React.createElement(
-    "div",
-    { className: "flex flex-col gap-6" },
-    React.createElement(SectionHead, { icon: "ShoppingCart", title: "N\xE1kupn\xED seznam & budget" }),
-    React.createElement(
-      "div",
-      { className: "grid grid-cols-2 lg:grid-cols-4 gap-3" },
-      [
-        [
-          "Celkem pl\xE1nov\xE1no",
-          kc(sum(active)),
-          "text-fg",
-          "V\u0161e, co je\u0161t\u011B nen\xED koupen\xE9",
-        ],
-        [
-          "\u010Cek\xE1 na cashflow",
-          kc(sum(active.filter((i) => i.status === "wait"))),
-          "text-accent",
-          "A\u017E p\u0159ijde zak\xE1zka",
-        ],
-        [
-          "Koup\xEDm v budoucnu",
-          kc(sum(active.filter((i) => i.status === "future"))),
-          "text-teal",
-          "Bez sp\u011Bchu",
-        ],
-        ["P\u0159edplatn\xE9", kc(subMonth) + " / m\u011Bs.", "text-fg", kc(subMonth * 12) + " za rok"],
-      ].map(([l, v, cls, hint]) =>
-        React.createElement(
-          "div",
-          { key: l, className: "card p-4 min-w-0" },
-          React.createElement("div", { className: "label" }, l),
-          React.createElement(
-            "div",
-            { className: "font-display font-bold text-2xl tnum mt-1 break-words " + cls },
-            v,
-          ),
-          React.createElement("div", { className: "text-xs text-muted mt-1" }, hint),
-        ),
-      ),
-    ),
-    React.createElement(
-      "form",
-      {
-        onSubmit: add,
-        className: "card p-4 grid gap-3 md:grid-cols-[1fr_auto_130px_auto_auto_auto] items-end",
-      },
-      React.createElement(
-        "label",
-        { className: "flex flex-col gap-1 min-w-0" },
-        React.createElement("span", { className: "label" }, "N\xE1zev"),
-        React.createElement("input", {
-          id: "shop-name",
-          className: "field",
-          placeholder: "nap\u0159. Gimbal, SD karta 256 GB",
-          value: f.name,
-          onChange: (e) => setF({ ...f, name: e.target.value }),
-        }),
-      ),
-      React.createElement(
-        "label",
-        { className: "flex flex-col gap-1" },
-        React.createElement("span", { className: "label" }, "Kategorie"),
-        React.createElement(
-          "select",
-          {
-            id: "shop-cat",
-            className: "field",
-            value: f.cat,
-            onChange: (e) => setF({ ...f, cat: e.target.value }),
-          },
-          SHOP_CATS.map((c) => React.createElement("option", { key: c.id, value: c.id }, c.label)),
-        ),
-      ),
-      React.createElement(
-        "label",
-        { className: "flex flex-col gap-1" },
-        React.createElement("span", { className: "label" }, "Cena (K\u010D)"),
-        React.createElement("input", {
-          id: "shop-price",
-          type: "number",
-          min: "0",
-          inputMode: "numeric",
-          className: "field tnum",
-          placeholder: "0",
-          value: f.price,
-          onChange: (e) => setF({ ...f, price: e.target.value }),
-        }),
-      ),
-      React.createElement(
-        "label",
-        { className: "flex flex-col gap-1" },
-        React.createElement("span", { className: "label" }, "Priorita"),
-        React.createElement(
-          "select",
-          {
-            id: "shop-must",
-            className: "field",
-            value: f.must ? "m" : "n",
-            onChange: (e) => setF({ ...f, must: e.target.value === "m" }),
-          },
-          React.createElement("option", { value: "m" }, "Must-have"),
-          React.createElement("option", { value: "n" }, "Nice-to-have"),
-        ),
-      ),
-      React.createElement(
-        "label",
-        { className: "flex flex-col gap-1" },
-        React.createElement("span", { className: "label" }, "Stav"),
-        React.createElement(
-          "select",
-          {
-            id: "shop-status",
-            className: "field",
-            value: f.status,
-            onChange: (e) => setF({ ...f, status: e.target.value }),
-          },
-          SHOP_STATUS.filter((s) => s.id !== "bought").map((s) =>
-            React.createElement("option", { key: s.id, value: s.id }, s.label),
-          ),
-        ),
-      ),
-      React.createElement(
-        "button",
-        { className: "btn btn-primary justify-center", type: "submit" },
-        React.createElement(Icon, { name: "Plus", size: 15 }),
-        "P\u0159idat",
-      ),
-    ),
-    SHOP_CATS.map((c) => {
-      const items = active
-        .filter((i) => i.cat === c.id)
-        .sort((a, b) => b.must - a.must || (a.status === "wait" ? -1 : 1));
-      return React.createElement(
-        "section",
-        { key: c.id },
-        React.createElement(
-          "div",
-          { className: "flex items-center justify-between gap-2 mb-2" },
-          React.createElement(
-            "h3",
-            { className: "font-display font-semibold flex items-center gap-2" },
-            React.createElement(Icon, { name: c.icon, size: 16 }),
-            c.label,
-          ),
-          React.createElement("span", { className: "label tnum" }, "zb\xFDv\xE1 ", kc(sum(items))),
-        ),
-        items.length === 0
-          ? React.createElement(
-              Empty,
-              { icon: "Package" },
-              "Nic k n\xE1kupu. P\u0159idej v\u011Bc formul\xE1\u0159em naho\u0159e.",
-            )
-          : React.createElement(
-              "div",
-              { className: "flex flex-col gap-2" },
-              items.map((i) =>
-                React.createElement(
-                  "div",
-                  { key: i.id, className: "card p-3 flex flex-wrap items-center gap-x-3 gap-y-2" },
-                  React.createElement(
-                    "div",
-                    { className: "flex-1 min-w-[160px]" },
-                    React.createElement("div", { className: "font-medium break-words" }, i.name),
-                    React.createElement(
-                      "button",
-                      {
-                        type: "button",
-                        className: "chip mt-1 " + (i.must ? "chip-hi" : "chip-lo"),
-                        onClick: () => upd(i.id, { must: !i.must }),
-                        title: "P\u0159epnout prioritu",
-                      },
-                      i.must ? "Must-have" : "Nice-to-have",
-                    ),
-                  ),
-                  React.createElement(
-                    "div",
-                    { className: "flex items-center gap-1" },
-                    React.createElement("input", {
-                      id: "price-" + i.id,
-                      type: "number",
-                      min: "0",
-                      inputMode: "numeric",
-                      "aria-label": "Cena " + i.name,
-                      className: "field tnum text-right",
-                      style: { width: 110 },
-                      value: i.price,
-                      onChange: (e) => upd(i.id, { price: Number(e.target.value) || 0 }),
-                    }),
-                    React.createElement("span", { className: "text-muted text-sm" }, "K\u010D"),
-                  ),
-                  React.createElement(Seg, {
-                    value: i.status === "now" ? "wait" : i.status,
-                    onChange: (v) => setStatus(i, v),
-                    options: SHOP_STATUS,
-                  }),
-                  React.createElement(
-                    "button",
-                    {
-                      className: "icon-btn danger",
-                      onClick: () => setShop((p) => p.filter((x) => x.id !== i.id)),
-                      "aria-label": "Smazat polo\u017Eku",
-                    },
-                    React.createElement(Icon, { name: "Trash2", size: 15 }),
-                  ),
-                ),
-              ),
-            ),
-      );
-    }),
-    React.createElement(
-      "section",
-      { className: "card p-4 flex flex-col gap-3" },
-      React.createElement(
-        "div",
-        { className: "flex flex-wrap items-center justify-between gap-2" },
-        React.createElement(
-          "h3",
-          { className: "font-display font-semibold flex items-center gap-2" },
-          React.createElement(
-            "span",
-            { className: "text-muted" },
-            React.createElement(Icon, { name: "Repeat", size: 16 }),
-          ),
-          "P\u0159edplatn\xE9",
-        ),
-        React.createElement(
-          "span",
-          { className: "label tnum" },
-          kc(subMonth),
-          " m\u011Bs\xED\u010Dn\u011B \xB7 ",
-          kc(subMonth * 12),
-          " ro\u010Dn\u011B",
-        ),
-      ),
-      React.createElement(
-        "form",
-        {
-          onSubmit: addSub,
-          className: "grid gap-2 grid-cols-2 sm:grid-cols-[1fr_120px_auto_auto] items-end",
-        },
-        React.createElement(
-          "label",
-          { className: "flex flex-col gap-1 col-span-2 sm:col-span-1 min-w-0" },
-          React.createElement("span", { className: "label" }, "Slu\u017Eba"),
-          React.createElement("input", {
-            id: "sub-name",
-            className: "field",
-            placeholder: "nap\u0159. DaVinci, iCloud, Spotify",
-            value: sf.name,
-            onChange: (e) => setSf({ ...sf, name: e.target.value }),
-          }),
-        ),
-        React.createElement(
-          "label",
-          { className: "flex flex-col gap-1" },
-          React.createElement("span", { className: "label" }, "Cena (K\u010D)"),
-          React.createElement("input", {
-            id: "sub-price",
-            type: "number",
-            min: "0",
-            inputMode: "numeric",
-            className: "field tnum",
-            placeholder: "0",
-            value: sf.price,
-            onChange: (e) => setSf({ ...sf, price: e.target.value }),
-          }),
-        ),
-        React.createElement(
-          "label",
-          { className: "flex flex-col gap-1" },
-          React.createElement("span", { className: "label" }, "Platba"),
-          React.createElement(
-            "select",
-            {
-              id: "sub-period",
-              className: "field",
-              value: sf.period,
-              onChange: (e) => setSf({ ...sf, period: e.target.value }),
-            },
-            React.createElement("option", { value: "m" }, "M\u011Bs\xED\u010Dn\u011B"),
-            React.createElement("option", { value: "y" }, "Ro\u010Dn\u011B"),
-          ),
-        ),
-        React.createElement(
-          "button",
-          { className: "btn btn-primary justify-center col-span-2 sm:col-span-1", type: "submit" },
-          React.createElement(Icon, { name: "Plus", size: 15 }),
-          "P\u0159idat",
-        ),
-      ),
-      subs.length === 0
-        ? React.createElement(
-            "p",
-            { className: "text-sm text-muted" },
-            "Zat\xEDm \u017E\xE1dn\xE9 p\u0159edplatn\xE9. P\u0159idej slu\u017Ebu a uvid\xED\u0161, kolik t\u011B m\u011Bs\xED\u010Dn\u011B stoj\xED.",
-          )
-        : React.createElement(
-            "ul",
-            { className: "flex flex-col" },
-            subs.map((x) =>
-              React.createElement(
-                "li",
-                {
-                  key: x.id,
-                  className:
-                    "flex flex-wrap items-center gap-x-3 gap-y-1 py-2 border-t border-line first:border-t-0",
-                },
-                React.createElement(
-                  "span",
-                  { className: "flex-1 min-w-[140px] font-medium break-words" },
-                  x.name,
-                ),
-                React.createElement("span", { className: "tnum" }, kc(x.price)),
-                React.createElement(
-                  "span",
-                  { className: "chip" },
-                  SUB_PERIOD[x.period] || "m\u011Bs\xED\u010Dn\u011B",
-                ),
-                x.period === "y" &&
-                  React.createElement(
-                    "span",
-                    { className: "label tnum" },
-                    "\u2248 ",
-                    kc(Math.round(monthly(x))),
-                    " / m\u011Bs.",
-                  ),
-                React.createElement(
-                  "button",
-                  {
-                    className: "icon-btn danger",
-                    onClick: () => setSubs((p) => p.filter((s) => s.id !== x.id)),
-                    "aria-label": "Smazat " + x.name,
-                  },
-                  React.createElement(Icon, { name: "Trash2", size: 14 }),
-                ),
-              ),
-            ),
-          ),
-    ),
-    React.createElement(
-      "details",
-      { className: "card p-4" },
-      React.createElement(
-        "summary",
-        { className: "cursor-pointer flex flex-wrap items-center justify-between gap-2" },
-        React.createElement(
-          "span",
-          { className: "font-display font-semibold inline-flex items-center gap-2" },
-          React.createElement(
-            "span",
-            { className: "text-ok" },
-            React.createElement(Icon, { name: "PackageCheck", size: 16 }),
-          ),
-          "Koupeno v minulosti (",
-          bought.length,
-          ")",
-        ),
-        React.createElement("span", { className: "label tnum" }, "utraceno ", kc(sum(bought))),
-      ),
-      bought.length === 0
-        ? React.createElement(
-            "p",
-            { className: "text-sm text-muted mt-3" },
-            "Zat\xEDm nic. Kdy\u017E u v\u011Bci zvol\xED\u0161 \u201EKoupeno\u201C, p\u0159esune se sem.",
-          )
-        : React.createElement(
-            "ul",
-            { className: "flex flex-col mt-3" },
-            bought.map((i) =>
-              React.createElement(
-                "li",
-                {
-                  key: i.id,
-                  className:
-                    "flex flex-wrap items-center gap-x-3 gap-y-1 py-2 border-t border-line first:border-t-0",
-                },
-                React.createElement(
-                  "span",
-                  { className: "text-muted flex-none" },
-                  React.createElement(Icon, {
-                    name: (SHOP_CATS.find((c) => c.id === i.cat) || SHOP_CATS[0]).icon,
-                    size: 14,
-                  }),
-                ),
-                React.createElement("span", { className: "flex-1 min-w-[140px] break-words" }, i.name),
-                React.createElement("span", { className: "tnum text-sm" }, kc(i.price)),
-                i.boughtAt && React.createElement("span", { className: "label tnum" }, fmtShort(i.boughtAt)),
-                React.createElement(
-                  "button",
-                  {
-                    type: "button",
-                    className: "chip",
-                    onClick: () => upd(i.id, { status: "wait", boughtAt: void 0 }),
-                  },
-                  React.createElement(Icon, { name: "Undo2", size: 12 }),
-                  "Vr\xE1tit",
-                ),
-                React.createElement(
-                  "button",
-                  {
-                    className: "icon-btn danger",
-                    onClick: () => setShop((p) => p.filter((x) => x.id !== i.id)),
-                    "aria-label": "Smazat z historie",
-                  },
-                  React.createElement(Icon, { name: "Trash2", size: 14 }),
-                ),
-              ),
-            ),
-          ),
-    ),
+    },
+    delItem = (i, what = "položku") =>
+      del({ what, name: i.name }, () => setShop((p) => p.filter((x) => x.id !== i.id)), () => setShop((p) => [...p, i])),
+    delSub = (x) =>
+      del({ what: "předplatné", name: x.name }, () => setSubs((p) => p.filter((s) => s.id !== x.id)), () => setSubs((p) => [...p, x]));
+  return (
+    <div className="flex flex-col gap-8">
+      <PageTitle
+        title="Nákupy a budget"
+        sub={
+          <>
+            V plánu <b className="tnum">{kc(sum(active))}</b> za {active.length} {plural(active.length, "věc", "věci", "věcí")} · předplatné{" "}
+            <b className="tnum">{kc(subMonth)}</b> měsíčně
+          </>
+        }
+      />
+      <div className="card strip">
+        {[
+          ["Celkem v plánu", kc(sum(active)), "Všechno, co ještě není koupené"],
+          ["Čeká na cashflow", kc(sum(active.filter((i) => i.status === "wait"))), "Až přijde zakázka"],
+          ["Koupím v budoucnu", kc(sum(active.filter((i) => i.status === "future"))), "Bez spěchu"],
+          ["Předplatné", kc(subMonth), kc(subMonth * 12) + " za rok"],
+        ].map(([l, v, h]) => (
+          <div key={l} className="min-w-0">
+            <div className="label">{l}</div>
+            <div className="v break-words">{v}</div>
+            <div className="h">{h}</div>
+          </div>
+        ))}
+      </div>
+      <Composer label="Přidat věc na seznam">
+        <form onSubmit={add} className="card p-4 sm:p-5 grid gap-3 grid-cols-2 md:grid-cols-3 xl:grid-cols-[minmax(200px,1fr)_190px_110px_140px_170px_auto] items-end">
+          <label className="flex flex-col gap-1 min-w-0 col-span-2 md:col-span-3 xl:col-span-1">
+            <span className="label">Název</span>
+            <input id="shop-name" className="field" placeholder="třeba Gimbal, SD karta 256 GB" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+          </label>
+          <label className="flex flex-col gap-1 col-span-2 md:col-span-1">
+            <span className="label">Kategorie</span>
+            <select id="shop-cat" className="field" value={f.cat} onChange={(e) => setF({ ...f, cat: e.target.value })}>
+              {SHOP_CATS.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="label">Cena (Kč)</span>
+            <input id="shop-price" type="number" min="0" inputMode="numeric" className="field tnum" placeholder="0" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="label">Priorita</span>
+            <select id="shop-must" className="field" value={f.must ? "m" : "n"} onChange={(e) => setF({ ...f, must: e.target.value === "m" })}>
+              <option value="m">Must-have</option>
+              <option value="n">Nice-to-have</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 col-span-2 md:col-span-1">
+            <span className="label">Stav</span>
+            <select id="shop-status" className="field" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
+              {SHOP_STATUS.filter((s) => s.id !== "bought").map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button className="btn btn-primary col-span-2 md:col-span-1" style={{ height: 42 }} type="submit" disabled={!f.name.trim()}>
+            <Icon name="Plus" size={15} />
+            Přidat
+          </button>
+        </form>
+      </Composer>
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px] items-start">
+        <div className="flex flex-col gap-8 min-w-0">
+          {SHOP_CATS.map((c) => {
+            const items = active.filter((i) => i.cat === c.id).sort((a, b) => b.must - a.must || (a.status === "wait" ? -1 : 1));
+            return (
+              <section key={c.id}>
+                <SectionHead title={c.label}>
+                  <span className="label tnum">{items.length ? "zbývá " + kc(sum(items)) : "nic v plánu"}</span>
+                </SectionHead>
+                {items.length === 0 ? (
+                  <Empty>Nic k nákupu. Přidej věc formulářem nahoře.</Empty>
+                ) : (
+                  <div className="card list">
+                    {items.map((i) => {
+                      const must = (
+                          <button type="button" className={"chip " + (i.must ? "chip-mid" : "")} onClick={() => upd(i.id, { must: !i.must })} title="Přepnout prioritu">
+                            {i.must ? "Must-have" : "Nice-to-have"}
+                          </button>
+                        ),
+                        price = (
+                          <div className="flex items-center gap-1.5 flex-none">
+                            <input
+                              id={"price-" + i.id}
+                              type="number"
+                              min="0"
+                              inputMode="numeric"
+                              aria-label={"Cena " + i.name}
+                              className="field tnum text-right"
+                              style={{ width: 96, minHeight: 36, paddingBlock: 5 }}
+                              value={i.price}
+                              onChange={(e) => upd(i.id, { price: Number(e.target.value) || 0 })}
+                            />
+                            <span className="text-muted text-sm">Kč</span>
+                          </div>
+                        ),
+                        st = i.status === "now" ? "wait" : i.status;
+                      return wide ? (
+                        <div key={i.id} className="row flex flex-wrap items-center gap-x-3 gap-y-2">
+                          <div className="flex-1 min-w-[170px]">
+                            <div className="font-medium break-words">{i.name}</div>
+                            <div className="mt-1">{must}</div>
+                          </div>
+                          {price}
+                          <Seg value={st} onChange={(v) => setStatus(i, v)} options={SHOP_STATUS} />
+                          <DelBtn label={"Smazat " + i.name} onClick={() => delItem(i)} />
+                        </div>
+                      ) : (
+                        <div key={i.id} className="row flex flex-col gap-2.5">
+                          <div className="flex items-start gap-3">
+                            <div className="flex-1 min-w-0">
+                              <div className="font-medium break-words">{i.name}</div>
+                              <div className="mt-1">{must}</div>
+                            </div>
+                            {price}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <select className="field flex-1" style={{ minHeight: 40, paddingBlock: 6 }} aria-label={"Stav " + i.name} value={st} onChange={(e) => setStatus(i, e.target.value)}>
+                              {SHOP_STATUS.map((o) => (
+                                <option key={o.id} value={o.id}>
+                                  {o.label}
+                                </option>
+                              ))}
+                            </select>
+                            <DelBtn label={"Smazat " + i.name} onClick={() => delItem(i)} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            );
+          })}
+        </div>
+        <div className="flex flex-col gap-8 min-w-0">
+          <section>
+            <SectionHead title="Předplatné">
+              <span className="label tnum">{kc(subMonth)} / měs.</span>
+            </SectionHead>
+            <div className="card">
+              {subs.length === 0 ? (
+                <p className="text-sm text-muted px-5 pt-4">Zatím žádné předplatné. Přidej službu a uvidíš, kolik tě měsíčně stojí.</p>
+              ) : (
+                <div className="list">
+                  {subs.map((x) => (
+                    <div key={x.id} className="row flex items-center gap-3">
+                      <div className="flex-1 min-w-0">
+                        <div className="font-medium break-words">{x.name}</div>
+                        <div className="text-[13px] text-muted tnum">
+                          {kc(x.price)} {SUB_PERIOD[x.period] || "měsíčně"}
+                          {x.period === "y" ? ` · ≈ ${kc(Math.round(monthly(x)))} / měs.` : ""}
+                        </div>
+                      </div>
+                      <DelBtn label={"Smazat předplatné " + x.name} onClick={() => delSub(x)} />
+                    </div>
+                  ))}
+                </div>
+              )}
+              <form onSubmit={addSub} className="grid gap-2 grid-cols-[1fr_96px] p-4 border-t border-line">
+                <input id="sub-name" className="field col-span-2" placeholder="Služba, třeba iCloud" aria-label="Služba" value={sf.name} onChange={(e) => setSf({ ...sf, name: e.target.value })} />
+                <select id="sub-period" className="field" aria-label="Platba" value={sf.period} onChange={(e) => setSf({ ...sf, period: e.target.value })}>
+                  <option value="m">Měsíčně</option>
+                  <option value="y">Ročně</option>
+                </select>
+                <input id="sub-price" type="number" min="0" inputMode="numeric" className="field tnum" placeholder="Kč" aria-label="Cena v Kč" value={sf.price} onChange={(e) => setSf({ ...sf, price: e.target.value })} />
+                <button className="btn col-span-2" type="submit" disabled={!sf.name.trim()}>
+                  <Icon name="Plus" size={15} />
+                  Přidat předplatné
+                </button>
+              </form>
+            </div>
+          </section>
+          <details className="card">
+            <summary className="cursor-pointer flex items-center justify-between gap-2 px-5 py-4">
+              <span className="font-semibold inline-flex items-center gap-2">
+                <span className="chev text-muted">
+                  <Icon name="ChevronRight" size={15} />
+                </span>
+                Koupeno <span className="text-muted font-normal tnum">{bought.length}</span>
+              </span>
+              <span className="label tnum">utraceno {kc(sum(bought))}</span>
+            </summary>
+            {bought.length === 0 ? (
+              <p className="text-sm text-muted px-5 pb-4">Zatím nic. Když u věci zvolíš „Koupeno“, přesune se sem.</p>
+            ) : (
+              <div className="list border-t border-line">
+                {bought.map((i) => (
+                  <div key={i.id} className="row flex items-center gap-2">
+                    <div className="flex-1 min-w-0">
+                      <div className="break-words">{i.name}</div>
+                      <div className="text-[13px] text-muted tnum">
+                        {kc(i.price)}
+                        {i.boughtAt ? " · " + fmtShort(i.boughtAt) : ""}
+                      </div>
+                    </div>
+                    <button type="button" className="btn btn-sm btn-ghost" onClick={() => upd(i.id, { status: "wait", boughtAt: void 0 })}>
+                      Vrátit
+                    </button>
+                    <DelBtn label={"Smazat z historie " + i.name} onClick={() => delItem(i, "z historie")} />
+                  </div>
+                ))}
+              </div>
+            )}
+          </details>
+        </div>
+      </div>
+    </div>
   );
 }
 const GOAL_STATUS = [
@@ -1851,6 +1674,8 @@ function BucketTab({ goals, setGoals }) {
           setF({ ...f, title: "" }),
           setAdding(!1)));
     },
+    delGoal = (g) =>
+      del({ what: "cíl", name: g.title }, () => setGoals((p) => p.filter((x) => x.id !== g.id)), () => setGoals((p) => [...p, g])),
     nq = norm(q.trim()),
     order = { active: 0, todo: 1, done: 2 },
     sections = GOAL_CATS.filter((c) => filter === "V\u0161e" || c.filter === filter)
@@ -1868,301 +1693,156 @@ function BucketTab({ goals, setGoals }) {
       .filter((g) => filter === "V\u0161e" || (GOAL_CATS.find((c) => c.id === g.cat) || {}).filter === filter)
       .filter((g) => !nq || norm(g.title).includes(nq))
       .sort((a, b) => (b.doneAt || "").localeCompare(a.doneAt || "") || (a.n || 999) - (b.n || 999));
-  return React.createElement(
-    "div",
-    { className: "flex flex-col gap-6" },
-    React.createElement(
-      "div",
-      { className: "card p-5 relative overflow-hidden" },
-      
-      React.createElement(
-        "div",
-        { className: "relative flex flex-col gap-4" },
-        React.createElement(
-          "div",
-          { className: "flex flex-wrap items-end justify-between gap-3" },
-          React.createElement(
-            "h2",
-            { className: "font-display text-2xl font-bold flex items-center gap-2" },
-            React.createElement(
-              "span",
-              { className: "text-muted" },
-              React.createElement(Icon, { name: "Target", size: 22 }),
-            ),
-            "Bucket List",
-          ),
-          React.createElement(
-            "button",
-            { className: "btn btn-primary", onClick: () => setAdding(!adding) },
-            React.createElement(Icon, { name: adding ? "X" : "Plus", size: 15 }),
-            adding ? "Zav\u0159\xEDt" : "P\u0159idat c\xEDl",
-          ),
-        ),
-        React.createElement(
-          "div",
-          { className: "grid grid-cols-2 sm:grid-cols-4 gap-4" },
-          [
-            ["Celkem c\xEDl\u016F", total, ""],
-            ["Spln\u011Bno", doneN, "text-ok"],
-            ["V \u0159e\u0161en\xED", activeN, "text-accent"],
-            ["Dokon\u010Deno", pct + " %", "text-teal"],
-          ].map(([l, v, cls]) =>
-            React.createElement(
-              "div",
-              { key: l },
-              React.createElement("div", { className: "label" }, l),
-              React.createElement("div", { className: "font-display font-bold text-3xl tnum " + cls }, v),
-            ),
-          ),
-        ),
-        React.createElement(
-          "div",
-          {
-            className: "bar",
-            role: "progressbar",
-            "aria-valuenow": pct,
-            "aria-valuemin": "0",
-            "aria-valuemax": "100",
-          },
-          React.createElement("span", { style: { width: pct + "%" } }),
-        ),
-        adding &&
-          React.createElement(
-            "form",
-            { onSubmit: add, className: "grid gap-2 sm:grid-cols-[1fr_auto_auto]" },
-            React.createElement("input", {
-              id: "goal-title",
-              autoFocus: !0,
-              className: "field",
-              placeholder: "Nov\xFD c\xEDl",
-              value: f.title,
-              onChange: (e) => setF({ ...f, title: e.target.value }),
-            }),
-            React.createElement(
-              "select",
-              {
-                id: "goal-cat",
-                className: "field",
-                value: f.cat,
-                onChange: (e) => setF({ ...f, cat: e.target.value }),
-              },
-              GOAL_CATS.map((c) => React.createElement("option", { key: c.id, value: c.id }, c.label)),
-            ),
-            React.createElement(
-              "button",
-              { className: "btn btn-primary justify-center", type: "submit" },
-              "Ulo\u017Eit c\xEDl",
-            ),
-          ),
-      ),
-    ),
-    React.createElement(
-      "div",
-      { className: "flex flex-col gap-3" },
-      React.createElement(
-        "div",
-        { className: "flex flex-wrap items-center gap-3" },
-        React.createElement(
-          "label",
-          { className: "search flex-1", style: { minWidth: 200 } },
-          React.createElement(Icon, { name: "Search", size: 15 }),
-          React.createElement("input", {
-            id: "goal-search",
-            type: "search",
-            className: "field",
-            placeholder: "Hledat c\xEDl",
-            value: q,
-            onChange: (e) => setQ(e.target.value),
-            "aria-label": "Hledat v c\xEDlech",
-          }),
-        ),
-        React.createElement(Seg, {
-          value: view,
-          onChange: setView,
-          options: [
-            { id: "all", label: "V\u0161echny" },
-            { id: "active", label: "V \u0159e\u0161en\xED" },
-            { id: "todo", label: "Nespln\u011Bno" },
-          ],
-        }),
-      ),
-      React.createElement(
-        "div",
-        { className: "scroll-x max-w-full" },
-        React.createElement(
-          "div",
-          { className: "flex gap-2 w-max" },
-          filters.map((x) =>
-            React.createElement(
-              "button",
-              {
-                key: x,
-                className: "chip " + (filter === x ? "chip-solid" : ""),
-                style: { padding: "6px 12px" },
-                onClick: () => setFilter(x),
-              },
-              x,
-            ),
-          ),
-        ),
-      ),
-    ),
-    sections.length === 0 &&
-      React.createElement(
-        Empty,
-        { icon: "SearchX" },
-        "\u017D\xE1dn\xFD c\xEDl neodpov\xEDd\xE1 hled\xE1n\xED a filtru. Zkus jin\xE9 slovo nebo p\u0159epni na \u201EV\u0161echny\u201C.",
-      ),
-    React.createElement(
-      "div",
-      { className: "grid gap-4 lg:grid-cols-2 items-start" },
-      sections.map(({ c, all, items }) => {
-        const cDone = all.filter((g) => g.status === "done").length;
-        return React.createElement(
-          "section",
-          { key: c.id, className: "card p-4 min-w-0" },
-          React.createElement(
-            "div",
-            { className: "flex items-center justify-between gap-2 mb-3" },
-            React.createElement(
-              "h3",
-              { className: "font-display font-semibold flex items-center gap-2" },
-              React.createElement(
-                "span",
-                { className: "text-muted" },
-                React.createElement(Icon, { name: c.icon, size: 16 }),
-              ),
-              c.label,
-            ),
-            React.createElement("span", { className: "label tnum" }, cDone, "/", all.length),
-          ),
-          React.createElement(
-            "div",
-            { className: "bar mb-2", style: { height: 4 } },
-            React.createElement("span", {
-              style: { width: (all.length ? (cDone / all.length) * 100 : 0) + "%" },
-            }),
-          ),
-          items.length === 0 &&
-            React.createElement(
-              "p",
-              { className: "text-sm text-muted py-2" },
-              "V\u0161echno v t\xE9hle kategorii m\xE1\u0161 spln\u011Bn\xE9.",
-            ),
-          React.createElement(
-            "ul",
-            { className: "flex flex-col" },
-            items.map((g) =>
-              React.createElement(
-                "li",
-                {
-                  key: g.id,
-                  className:
-                    "flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2 border-t border-line first:border-t-0",
-                },
-                React.createElement(
-                  "span",
-                  { className: "font-mono text-xs text-muted tnum w-6 text-right flex-none" },
-                  g.n || "+",
-                ),
-                React.createElement(
-                  "span",
-                  {
-                    className:
-                      "flex-1 min-w-[150px] break-words " +
-                      (g.status === "active" ? "text-accent font-medium" : ""),
-                  },
-                  g.title,
-                ),
-                React.createElement(
-                  "div",
-                  { className: "flex items-center gap-1 ml-9 sm:ml-0" },
-                  React.createElement(
-                    "div",
-                    { className: "seg seg-sm" },
-                    GOAL_STATUS.map((s) =>
-                      React.createElement(
-                        "button",
-                        {
-                          key: s.id,
-                          type: "button",
-                          "aria-pressed": g.status === s.id,
-                          onClick: () => setStatus(g.id, s.id),
-                        },
-                        s.label,
-                      ),
-                    ),
-                  ),
-                  g.custom &&
-                    React.createElement(
-                      "button",
-                      {
-                        className: "icon-btn danger",
-                        onClick: () => setGoals(goals.filter((x) => x.id !== g.id)),
-                        "aria-label": "Smazat c\xEDl",
-                      },
-                      React.createElement(Icon, { name: "X", size: 14 }),
-                    ),
-                ),
-              ),
-            ),
-          ),
-        );
-      }),
-    ),
-    React.createElement(
-      "section",
-      { className: "card p-4" },
-      React.createElement(
-        "div",
-        { className: "flex items-center justify-between gap-2 mb-3" },
-        React.createElement(
-          "h3",
-          { className: "font-display font-semibold flex items-center gap-2" },
-          React.createElement(
-            "span",
-            { className: "text-ok" },
-            React.createElement(Icon, { name: "Trophy", size: 16 }),
-          ),
-          "Spln\u011Bn\xE9 c\xEDle",
-        ),
-        React.createElement("span", { className: "label tnum" }, doneN),
-      ),
-      doneList.length === 0
-        ? React.createElement(
-            "p",
-            { className: "text-sm text-muted" },
-            "Zat\xEDm tu nic nen\xED. Kdy\u017E u c\xEDle klikne\u0161 na \u201ESpln\u011Bno\u201C, p\u0159esune se sem.",
-          )
-        : React.createElement(
-            "ul",
-            { className: "flex flex-col" },
-            doneList.map((g) => {
+  return (
+    <div className="flex flex-col gap-6">
+      <PageTitle
+        title="Bucket list"
+        sub={
+          <>
+            Splněno <b className="tnum">{doneN}</b> z {total} · {activeN} v řešení
+          </>
+        }
+      >
+        <button className="btn btn-primary" onClick={() => setAdding(!adding)} aria-expanded={adding}>
+          <Icon name={adding ? "X" : "Plus"} size={15} />
+          {adding ? "Zavřít" : "Přidat cíl"}
+        </button>
+      </PageTitle>
+      {adding && (
+        <form onSubmit={add} className="card p-4 sm:p-5 grid gap-2 sm:grid-cols-[1fr_auto_auto]">
+          <input id="goal-title" autoFocus className="field" placeholder="Nový cíl" aria-label="Nový cíl" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
+          <select id="goal-cat" className="field" aria-label="Kategorie" value={f.cat} onChange={(e) => setF({ ...f, cat: e.target.value })}>
+            {GOAL_CATS.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+          <button className="btn btn-primary" style={{ height: 42 }} type="submit" disabled={!f.title.trim()}>
+            Uložit cíl
+          </button>
+        </form>
+      )}
+      <div className="card px-5 py-4 flex flex-col gap-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <span className="text-[15px]">
+            <span className="cd-big" style={{ fontSize: 34, color: "var(--accent)" }}>
+              {pct} %
+            </span>{" "}
+            <span className="text-muted">bucket listu hotovo</span>
+          </span>
+          <span className="label tnum">
+            {doneN} splněno · {activeN} v řešení · {total - doneN - activeN} čeká
+          </span>
+        </div>
+        <div className="bar" role="progressbar" aria-label="Splněno z bucket listu" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100">
+          <span style={{ width: pct + "%" }} />
+        </div>
+      </div>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="search flex-1" style={{ minWidth: 200 }}>
+            <Icon name="Search" size={15} />
+            <input id="goal-search" type="search" className="field" placeholder="Hledat cíl" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Hledat v cílech" />
+          </label>
+          <Seg
+            value={view}
+            onChange={setView}
+            options={[
+              { id: "all", label: "Všechny" },
+              { id: "active", label: "V řešení" },
+              { id: "todo", label: "Nesplněno" },
+            ]}
+          />
+        </div>
+        <div className="scroll-x">
+          <div className="flex gap-2 w-max">
+            {filters.map((x) => (
+              <button key={x} className={"chip " + (filter === x ? "chip-solid" : "")} style={{ padding: "5px 12px" }} aria-pressed={filter === x} onClick={() => setFilter(x)}>
+                {x}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+      {sections.length === 0 && <Empty>Žádný cíl neodpovídá hledání a filtru. Zkus jiné slovo nebo přepni na „Všechny“.</Empty>}
+      <div className="lg:columns-2 gap-4">
+        {sections.filter(({ c, all }) => all.length > 0 || filter === c.filter).map(({ c, all, items }) => {
+          const cDone = all.filter((g) => g.status === "done").length;
+          return (
+            <section key={c.id} className="card min-w-0 mb-4 break-inside-avoid">
+              <div className="px-5 pt-4 pb-2 flex flex-col gap-2">
+                <div className="flex items-baseline justify-between gap-2">
+                  <h2 className="font-semibold">{c.label}</h2>
+                  <span className="label tnum">
+                    {cDone}/{all.length}
+                  </span>
+                </div>
+                <div className="bar" style={{ height: 4 }}>
+                  <span style={{ width: (all.length ? (cDone / all.length) * 100 : 0) + "%" }} />
+                </div>
+              </div>
+              {items.length === 0 ? (
+                <p className="text-sm text-muted px-5 pb-4">{all.length ? "Všechno v téhle kategorii máš splněné." : "Zatím tu žádný cíl není."}</p>
+              ) : (
+                <div className="list">
+                  {items.map((g) => (
+                    <div key={g.id} className="row flex flex-wrap items-center gap-x-3 gap-y-2">
+                      <span className={"flex-1 min-w-[160px] break-words " + (g.status === "active" ? "font-medium" : "")}>
+                        {g.status === "active" && <span className="dot mr-2 align-middle" style={{ background: "var(--accent)" }} />}
+                        {g.title}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <div className="seg seg-sm">
+                          {GOAL_STATUS.map((st) => (
+                            <button key={st.id} type="button" aria-pressed={g.status === st.id} onClick={() => setStatus(g.id, st.id)}>
+                              {st.label}
+                            </button>
+                          ))}
+                        </div>
+                        <DelBtn label={"Smazat cíl " + g.title} onClick={() => delGoal(g)} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          );
+        })}
+      </div>
+      <section>
+        <SectionHead title="Splněné cíle">
+          <span className="label tnum">{doneN}</span>
+        </SectionHead>
+        {doneList.length === 0 ? (
+          <Empty>Zatím tu nic není. Když u cíle klikneš na „Splněno“, přesune se sem.</Empty>
+        ) : (
+          <div className="card list">
+            {doneList.map((g) => {
               const c = GOAL_CATS.find((x) => x.id === g.cat) || GOAL_CATS[0];
-              return React.createElement(
-                "li",
-                {
-                  key: g.id,
-                  className:
-                    "flex flex-wrap items-center gap-x-3 gap-y-1 py-2 border-t border-line first:border-t-0",
-                },
-                React.createElement(
-                  "span",
-                  { className: "text-ok flex-none" },
-                  React.createElement(Icon, { name: c.icon, size: 15 }),
-                ),
-                React.createElement("span", { className: "flex-1 min-w-[150px] break-words" }, g.title),
-                g.doneAt && React.createElement("span", { className: "label tnum" }, fmtShort(g.doneAt)),
-                React.createElement(
-                  "button",
-                  { type: "button", className: "chip", onClick: () => setStatus(g.id, "todo") },
-                  React.createElement(Icon, { name: "Undo2", size: 12 }),
-                  "Vr\xE1tit",
-                ),
+              return (
+                <div key={g.id} className="row flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="check on" aria-hidden="true">
+                    <Icon name="Check" size={14} strokeWidth={3} />
+                  </span>
+                  <div className="flex-1 min-w-[150px]">
+                    <div className="break-words">{g.title}</div>
+                    <div className="text-[13px] text-muted">
+                      {c.filter}
+                      {g.doneAt ? " · splněno " + fmtShort(g.doneAt) : ""}
+                    </div>
+                  </div>
+                  <button type="button" className="btn btn-sm btn-ghost" onClick={() => setStatus(g.id, "todo")}>
+                    Vrátit
+                  </button>
+                  <DelBtn label={"Smazat cíl " + g.title} onClick={() => delGoal(g)} />
+                </div>
               );
-            }),
-          ),
-    ),
+            })}
+          </div>
+        )}
+      </section>
+    </div>
   );
 }
 const GC = "Google Calendar",
@@ -2450,50 +2130,65 @@ function parseICS(text) {
   );
 }
 function Modal({ title, onClose, children }) {
-  return (
-    useEffect(() => {
-      const k = (e) => {
-        e.key === "Escape" && onClose();
-      };
-      return (window.addEventListener("keydown", k), () => window.removeEventListener("keydown", k));
-    }, [onClose]),
-    React.createElement(
-      "div",
-      {
-        className: "fixed inset-0 z-50 overflow-y-auto gutter",
-        style: {
-          background: "rgba(4,7,11,.72)",
-          paddingTop: "calc(env(safe-area-inset-top, 0px) + 48px)",
-          paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 32px)",
-        },
-        onClick: onClose,
-      },
-      React.createElement(
-        "div",
-        {
-          className: "card p-5 max-w-lg mx-auto flex flex-col gap-4",
-          style: { background: "var(--panel)" },
-          onClick: (e) => e.stopPropagation(),
-          role: "dialog",
-          "aria-modal": "true",
-          "aria-label": title,
-        },
-        React.createElement(
-          "div",
-          { className: "flex items-center justify-between gap-3" },
-          React.createElement("h2", { className: "font-display text-xl font-semibold" }, title),
-          React.createElement(
-            "button",
-            { className: "icon-btn", onClick: onClose, "aria-label": "Zav\u0159\xEDt" },
-            React.createElement(Icon, { name: "X", size: 18 }),
-          ),
-        ),
-        children,
-      ),
-    )
+  useEffect(() => {
+    const k = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+  // Do <body>: uvnitř skleněné karty (backdrop-filter) by se okno přichytilo ke kartě, ne k obrazovce.
+  return ReactDOM.createPortal(
+    <div className="scrim" style={{ overflowY: "auto", placeItems: "start center" }} onClick={onClose}>
+      <div
+        className="dialog flex flex-col gap-5"
+        style={{ maxWidth: 520, marginTop: "max(24px, env(safe-area-inset-top, 0px))" }}
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <h2>{title}</h2>
+          <button className="icon-btn -mr-2" onClick={onClose} aria-label="Zavřít">
+            <Icon name="X" size={18} />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>,
+    document.body,
   );
 }
-const BACKUP_SKIP = ["ics", "icalCache", "tab"];
+// Světlý / tmavý vzhled. Uloženo jen v tomhle zařízení (nesynchronizuje se).
+function ThemePicker() {
+  const [t, setT] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(KEY + "theme") || '"auto"');
+    } catch {
+      return "auto";
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(KEY + "theme", JSON.stringify(t));
+    } catch {}
+    t === "auto" ? delete document.documentElement.dataset.theme : (document.documentElement.dataset.theme = t);
+  }, [t]);
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <span className="font-medium text-sm">Vzhled</span>
+      <Seg
+        value={t}
+        onChange={setT}
+        options={[
+          { id: "auto", label: "Podle systému" },
+          { id: "light", label: "Světlý" },
+          { id: "dark", label: "Tmavý" },
+        ]}
+      />
+    </div>
+  );
+}
+const BACKUP_SKIP = ["ics", "icalCache", "tab", "tab2"];
 function exportData() {
   const data = {};
   try {
@@ -2672,38 +2367,10 @@ function nextOccurrence(mmdd) {
   );
 }
 function Toggle({ id, on, onChange, label }) {
-  return React.createElement(
-    "button",
-    {
-      id,
-      type: "button",
-      role: "switch",
-      "aria-checked": on,
-      "aria-label": label,
-      onClick: () => onChange(!on),
-      className: "flex-none",
-      style: {
-        width: 40,
-        height: 24,
-        borderRadius: 99,
-        border: "1px solid var(--line)",
-        background: on ? "var(--ok)" : "var(--panel2)",
-        position: "relative",
-        transition: "background .15s",
-      },
-    },
-    React.createElement("span", {
-      style: {
-        position: "absolute",
-        top: 2,
-        left: on ? 18 : 2,
-        width: 18,
-        height: 18,
-        borderRadius: 99,
-        background: on ? "#0a0f15" : "var(--muted)",
-        transition: "left .15s",
-      },
-    }),
+  return (
+    <button id={id} type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} className={"tgl" + (on ? " on" : "")}>
+      <span />
+    </button>
   );
 }
 function Spark({ hist }) {
@@ -2853,7 +2520,7 @@ function DeviceNotif() {
         : (body = React.createElement(
             "p",
             { className: "text-sm text-muted" },
-            "P\u0159ihlas se vpravo naho\u0159e. Notifikace pos\xEDl\xE1 tv\u016Fj \xFA\u010Det.",
+            "Nejd\u0159\xEDv se p\u0159ihlas p\u0159es tla\u010D\xEDtko \xDA\u010Det. Notifikace pos\xEDl\xE1 tv\u016Fj \xFA\u010Det.",
           ))
       : (body = React.createElement(
           "p",
@@ -2868,11 +2535,6 @@ function DeviceNotif() {
       React.createElement(
         "h3",
         { className: "font-display font-semibold flex items-center gap-2" },
-        React.createElement(
-          "span",
-          { className: "text-muted" },
-          React.createElement(Icon, { name: "Smartphone", size: 16 }),
-        ),
         "Notifikace na tomto za\u0159\xEDzen\xED",
       ),
       body,
@@ -2889,11 +2551,6 @@ function AutoRow({ id, icon, title, on, onToggle, children }) {
   return React.createElement(
     "div",
     { className: "flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 border-t border-line first:border-t-0" },
-    React.createElement(
-      "span",
-      { className: "text-muted flex-none" },
-      React.createElement(Icon, { name: icon, size: 16 }),
-    ),
     React.createElement("span", { className: "flex-1 min-w-[150px] font-medium" }, title),
     on && children,
     React.createElement(Toggle, { id, on, onChange: onToggle, label: title }),
@@ -2938,19 +2595,14 @@ function ReminderSection({ reminders, setReminders, ns, setNs }) {
     React.createElement(
       "h3",
       { className: "font-display font-semibold flex items-center gap-2" },
-      React.createElement(
-        "span",
-        { className: "text-muted" },
-        React.createElement(Icon, { name: "AlarmClock", size: 16 }),
-      ),
       "P\u0159ipom\xEDnky",
     ),
     React.createElement(
       "form",
-      { onSubmit: add, className: "grid gap-2 sm:grid-cols-[1fr_110px_auto_auto] items-end" },
+      { onSubmit: add, className: "grid gap-2 grid-cols-2 sm:grid-cols-[120px_1fr_auto] items-end" },
       React.createElement(
         "label",
-        { className: "flex flex-col gap-1 min-w-0" },
+        { className: "flex flex-col gap-1 min-w-0 col-span-full" },
         React.createElement("span", { className: "label" }, "Co p\u0159ipomenout"),
         React.createElement("input", {
           id: "rem-title",
@@ -2989,14 +2641,14 @@ function ReminderSection({ reminders, setReminders, ns, setNs }) {
       ),
       React.createElement(
         "button",
-        { className: "btn btn-primary justify-center", type: "submit" },
+        { className: "btn btn-primary justify-center col-span-2 sm:col-span-1", style: { height: 42 }, type: "submit" },
         React.createElement(Icon, { name: "Plus", size: 15 }),
         "P\u0159idat",
       ),
       f.repeat === "weekly" &&
         React.createElement(
           "div",
-          { className: "flex flex-wrap gap-1.5 sm:col-span-4" },
+          { className: "flex flex-wrap gap-1.5 col-span-full" },
           WD.map((d, i) => {
             const on = f.days.includes(i + 1);
             return React.createElement(
@@ -3017,7 +2669,7 @@ function ReminderSection({ reminders, setReminders, ns, setNs }) {
       f.repeat === "once" &&
         React.createElement(
           "label",
-          { className: "flex flex-col gap-1 sm:col-span-2" },
+          { className: "flex flex-col gap-1 col-span-full sm:col-span-2" },
           React.createElement("span", { className: "label" }, "Datum"),
           React.createElement("input", {
             id: "rem-date",
@@ -3037,47 +2689,22 @@ function ReminderSection({ reminders, setReminders, ns, setNs }) {
       : React.createElement(
           "ul",
           { className: "flex flex-col" },
-          sorted.map((r) =>
-            React.createElement(
-              "li",
-              {
-                key: r.id,
-                className:
-                  "flex flex-wrap items-center gap-x-3 gap-y-1 py-2 border-t border-line first:border-t-0",
-                style: r.active === !1 ? { opacity: 0.5 } : null,
-              },
-              React.createElement(
-                "span",
-                { className: "font-display font-semibold tnum text-lg w-14 flex-none" },
-                r.time,
-              ),
-              React.createElement(
-                "span",
-                { className: "flex-1 min-w-[140px] break-words font-medium" },
-                r.title,
-              ),
-              React.createElement("span", { className: "chip" }, repeatText(r)),
-              React.createElement(Toggle, {
-                id: "rem-on-" + r.id,
-                on: r.active !== !1,
-                onChange: (v) => upd(r.id, { active: v }),
-                label: "Zapnout " + r.title,
-              }),
-              React.createElement(
-                "button",
-                {
-                  className: "icon-btn danger",
-                  onClick: () => {
-                    setReminders((p) => p.filter((x) => x.id !== r.id));
-                    toast("Smaz\xE1no: " + r.title, () => setReminders((p) => [...p, r]));
-                  },
-                  "aria-label": "Smazat " + r.title,
-                  title: "Smazat",
-                },
-                React.createElement(Icon, { name: "Trash2", size: 14 }),
-              ),
-            ),
-          ),
+          sorted.map((r) => (
+            <li key={r.id} className="flex items-center gap-3 py-2.5 border-t border-line first:border-t-0" style={r.active === !1 ? { opacity: 0.5 } : null}>
+              <span className="font-semibold tnum text-[17px] w-[52px] flex-none">{r.time}</span>
+              <span className="flex-1 min-w-0">
+                <span className="block font-medium break-words">{r.title}</span>
+                <span className="block text-[13px] text-muted">{repeatText(r)}</span>
+              </span>
+              <Toggle id={"rem-on-" + r.id} on={r.active !== !1} onChange={(v) => upd(r.id, { active: v })} label={"Zapnout " + r.title} />
+              <DelBtn
+                label={"Smazat připomínku " + r.title}
+                onClick={() =>
+                  del({ what: "připomínku", name: r.title }, () => setReminders((p) => p.filter((x) => x.id !== r.id)), () => setReminders((p) => [...p, r]))
+                }
+              />
+            </li>
+          )),
         ),
     React.createElement(
       "div",
@@ -3195,15 +2822,152 @@ function ReminderSection({ reminders, setReminders, ns, setNs }) {
     ),
   );
 }
+// ---------- hromadné uložení narozenin (CSV z Google Kontaktů, kalendář) ----------
+// Rok u kontaktu často chybí. Ukládá se pak 2096: je přestupný (29. 2.) a v budoucnu, takže se neukazuje věk.
+const BEZ_ROKU = "2096";
+function csvRows(text) {
+  text = text.replace(/^\uFEFF/, "");
+  const head = text.split(/\r?\n/, 1)[0],
+    sep = [",", ";", "\t"].sort((a, b) => head.split(b).length - head.split(a).length)[0],
+    rows = [];
+  let row = [], c = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) {
+      if (ch !== '"') c += ch;
+      else if (text[i + 1] === '"') (c += '"'), i++;
+      else q = false;
+    } else if (ch === '"') q = true;
+    else if (ch === sep) row.push(c), (c = "");
+    else if (ch === "\n") row.push(c), rows.push(row), (row = []), (c = "");
+    else if (ch !== "\r") c += ch;
+  }
+  (c || row.length) && (row.push(c), rows.push(row));
+  return rows;
+}
+function bdayDate(v) {
+  v = (v || "").trim();
+  let y, m, d, r;
+  if ((r = v.match(/^(\d{4})-?(\d{2})-?(\d{2})/))) [, y, m, d] = r;
+  else if ((r = v.match(/^--?(\d{1,2})-?(\d{1,2})$/))) [, m, d] = r;
+  else if ((r = v.match(/^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})?$/))) [, d, m, y] = r;
+  else return null;
+  // Google a iPhone značí chybějící rok jako 0000 nebo 1604
+  if (!y || +y < 1900) y = BEZ_ROKU;
+  const t = new Date(Date.UTC(+y, +m - 1, +d));
+  return t.getUTCMonth() === +m - 1 && t.getUTCDate() === +d ? t.toISOString().slice(0, 10) : null;
+}
+function bdaysFromCsv(text) {
+  const rows = csvRows(text),
+    h = (rows[0] || []).map((x) => norm(x.trim())),
+    col = (...n) => h.findIndex((x) => n.includes(x)),
+    bi = col("birthday", "narozeniny", "datum narozeni");
+  if (bi < 0) throw new Error("V souboru není sloupec Birthday. Vyexportuj kontakty jako „Google CSV“.");
+  const full = col("name", "jmeno"),
+    parts = [col("first name", "given name", "krestni jmeno"), col("middle name", "additional name"), col("last name", "family name", "prijmeni")],
+    alt = [col("nickname"), col("file as"), col("organization name", "organization 1 - name")],
+    out = [];
+  let bad = 0;
+  rows.slice(1).forEach((r) => {
+    if (!(r[bi] || "").trim()) return;
+    const g = (i) => (i < 0 ? "" : (r[i] || "").trim()),
+      name = parts.map(g).filter(Boolean).join(" ") || g(full) || alt.map(g).find(Boolean),
+      date = bdayDate(r[bi]);
+    name && date ? out.push({ name, date }) : bad++;
+  });
+  return { out, bad };
+}
+function bdaysFromCal(cal) {
+  const seen = new Set(),
+    out = [];
+  cal
+    .filter((x) => x.allDay && x.d1 >= TODAY && /narozenin|birthday/.test(norm(x.title)))
+    .sort((a, b) => a.d1.localeCompare(b.d1))
+    .forEach((x) => {
+      const name = x.title
+        .replace(/['’]s birthday|birthday|narozeniny|narozenin/gi, "")
+        .replace(/[^\p{L}\p{N}\s,.&'’-]/gu, "")
+        .replace(/\s+/g, " ")
+        .replace(/^[\s,-]+|[\s,-]+$/g, "");
+      if (!name || /^(moje|me|my)$/.test(norm(name)) || seen.has(norm(name))) return;
+      seen.add(norm(name));
+      out.push({ name, date: BEZ_ROKU + x.d1.slice(4) });
+    });
+  return out;
+}
+function BdayImport({ found, people, bad, onSave, onClose }) {
+  const rows = useMemo(
+      () =>
+        found
+          .map((f) => {
+            const own = people.filter((p) => p.kind === "narozeniny"),
+              same = own.find((p) => norm(p.name) === norm(f.name)),
+              md = f.date.slice(5),
+              first = norm(f.name).split(" ")[0],
+              alike = !same && own.find((p) => p.date.slice(5) === md && norm(p.name).split(/[\s,]+/).includes(first)),
+              known = f.date.slice(0, 4) !== BEZ_ROKU,
+              done = same && same.date.slice(5) === md && (!known || same.date === f.date);
+            return { ...f, same, done, known, note: done ? "už uloženo" : same ? "nahradí " + fmtDate(same.date).replace(/\s*2096/, "") : alike ? "nejspíš už máš jako " + alike.name : "", on: !done && !alike };
+          })
+          .sort((a, b) => a.date.slice(5).localeCompare(b.date.slice(5))),
+      [found],
+    ),
+    [on, setOn] = useState(() => rows.map((r) => r.on)),
+    n = on.filter(Boolean).length;
+  return (
+    <Modal title="Uložit narozeniny natrvalo" onClose={onClose}>
+      <p className="text-sm text-muted">
+        Našel jsem {rows.length}. Co necháš zaškrtnuté, připomene se každý rok.
+        {bad ? ` ${bad} řádků nešlo přečíst.` : ""}
+      </p>
+      <ul className="flex flex-col" style={{ maxHeight: "48vh", overflowY: "auto" }}>
+        {rows.map((r, i) => (
+          <li key={i} className="border-t border-line first:border-t-0">
+            <label className="flex items-center gap-3 py-2.5" style={r.done ? { opacity: 0.55 } : null}>
+              <input type="checkbox" disabled={r.done} checked={on[i]} onChange={(e) => setOn(on.map((v, k) => (k === i ? e.target.checked : v)))} style={{ accentColor: "var(--accent)", width: 18, height: 18 }} />
+              <span className="flex-1 min-w-0">
+                <span className="block font-medium break-words">{r.name}</span>
+                {r.note && <span className="block text-[13px] text-muted">{r.note}</span>}
+              </span>
+              <span className="tnum text-sm text-muted flex-none">{r.known ? fmtDate(r.date) : fmtShort(r.date)}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <button type="button" className="btn btn-primary justify-center" disabled={!n} onClick={() => onSave(rows.filter((_, i) => on[i]))}>
+        {n ? `Uložit (${n})` : "Nic nového k uložení"}
+      </button>
+    </Modal>
+  );
+}
 function PeopleSection({ people, setPeople, cal = [], ns, setNs }) {
   const [f, setF] = useState({ name: "", kind: "narozeniny", date: "" }),
+    [imp, setImp] = useState(null),
     S = { ...DEFAULT_NS, ...ns },
     hiddenCal = S.bdayHide || [],
+    calB = useMemo(() => bdaysFromCal(cal), [cal]),
+    readCsv = async (e) => {
+      const file = e.target.files[0];
+      e.target.value = "";
+      if (!file) return;
+      try {
+        const r = bdaysFromCsv(await file.text());
+        r.out.length ? setImp({ found: r.out, bad: r.bad }) : toast("V souboru nemá nikdo vyplněné narozeniny.");
+      } catch (err) {
+        toast(err.message);
+      }
+    },
+    saveImp = (rows) => {
+      const before = people,
+        ids = new Set(rows.filter((r) => r.same).map((r) => r.same.id));
+      setPeople([...people.filter((p) => !ids.has(p.id)), ...rows.map((r) => ({ id: r.same ? r.same.id : uid(), name: r.name, kind: "narozeniny", date: r.date }))]);
+      setImp(null);
+      toast(`Uloženo natrvalo: ${rows.length}`, () => setPeople(before));
+    },
     delOwn = (id) => {
       const p0 = people.find((x) => x.id === id);
       if (!p0) return;
-      setPeople((q) => q.filter((x) => x.id !== id));
-      toast("Smaz\xE1no: " + p0.name, () => setPeople((q) => [...q, p0]));
+      del({ what: p0.kind === "svatek" ? "svátek" : "narozeniny", name: p0.name, body: `${p0.name} zmizí z narozenin a svátků i z notifikací.` }, () => setPeople((q) => q.filter((x) => x.id !== id)), () => setPeople((q) => [...q, p0]));
     },
     hideCal = (title) => {
       setNs({ ...S, bdayHide: [...hiddenCal, norm(title)] });
@@ -3249,19 +3013,14 @@ function PeopleSection({ people, setPeople, cal = [], ns, setNs }) {
     React.createElement(
       "h3",
       { className: "font-display font-semibold flex items-center gap-2" },
-      React.createElement(
-        "span",
-        { className: "text-muted" },
-        React.createElement(Icon, { name: "Cake", size: 16 }),
-      ),
       "Narozeniny a sv\xE1tky",
     ),
     React.createElement(
       "form",
-      { onSubmit: add, className: "grid gap-2 grid-cols-2 sm:grid-cols-[1fr_auto_160px_auto] items-end" },
+      { onSubmit: add, className: "grid gap-2 grid-cols-2 sm:grid-cols-[1fr_1fr_auto] items-end" },
       React.createElement(
         "label",
-        { className: "flex flex-col gap-1 col-span-2 sm:col-span-1 min-w-0" },
+        { className: "flex flex-col gap-1 col-span-full min-w-0" },
         React.createElement("span", { className: "label" }, "Jm\xE9no"),
         React.createElement("input", {
           id: "pp-name",
@@ -3301,7 +3060,7 @@ function PeopleSection({ people, setPeople, cal = [], ns, setNs }) {
       ),
       React.createElement(
         "button",
-        { className: "btn btn-primary justify-center col-span-2 sm:col-span-1", type: "submit" },
+        { className: "btn btn-primary justify-center col-span-2 sm:col-span-1", style: { height: 42 }, type: "submit" },
         React.createElement(Icon, { name: "Plus", size: 15 }),
         "P\u0159idat",
       ),
@@ -3311,6 +3070,23 @@ function PeopleSection({ people, setPeople, cal = [], ns, setNs }) {
       { className: "text-xs text-muted -mt-2" },
       "U narozenin zadej skute\u010Dn\xE9 datum narozen\xED a uk\xE1\u017Ee se i v\u011Bk. U sv\xE1tku na roku nez\xE1le\u017E\xED.",
     ),
+    <div className="flex flex-col gap-2">
+      <div className="label">Uložit víc lidí najednou</div>
+      <div className="flex flex-wrap gap-2">
+        <label className="btn" style={{ cursor: "pointer" }}>
+          <Icon name="Upload" size={15} />
+          CSV z Google Kontaktů
+          <input id="pp-csv" type="file" accept=".csv,text/csv" onChange={readCsv} className="sr-only" />
+        </label>
+        {calB.length > 0 && (
+          <button type="button" id="pp-cal" className="btn" onClick={() => setImp({ found: calB, bad: 0 })}>
+            <Icon name="CalendarDays" size={15} />
+            Z kalendáře ({calB.length})
+          </button>
+        )}
+      </div>
+    </div>,
+    imp && <BdayImport {...imp} people={people} onSave={saveImp} onClose={() => setImp(null)} />,
     React.createElement(
       "div",
       null,
@@ -3329,46 +3105,27 @@ function PeopleSection({ people, setPeople, cal = [], ns, setNs }) {
             { className: "flex flex-col" },
             upcoming.map((x) => {
               const d = daysBetween(TODAY, x.next);
-              return React.createElement(
-                "li",
-                {
-                  key: x.key,
-                  className:
-                    "flex flex-wrap items-center gap-x-3 gap-y-1 py-2 border-t border-line first:border-t-0 " +
-                    (d <= 1 ? "text-accent" : ""),
-                },
-                React.createElement(
-                  "span",
-                  {
-                    className: "flex-none",
-                    style: { color: x.kind === "svatek" ? "var(--teal)" : "var(--accent)" },
-                  },
-                  React.createElement(Icon, { name: x.kind === "svatek" ? "Flower2" : "Cake", size: 15 }),
-                ),
-                React.createElement(
-                  "span",
-                  { className: "flex-1 min-w-[140px] font-medium break-words" },
-                  x.name,
-                  x.age ? ` \xB7 ${x.age} let` : "",
-                ),
-                React.createElement("span", { className: "label tnum" }, fmtShort(x.next)),
-                React.createElement(
-                  "span",
-                  { className: "chip " + (d <= 1 ? "chip-solid" : "") },
-                  relDays(d),
-                ),
-                !x.own && React.createElement("span", { className: "chip" }, "z kalend\xE1\u0159e"),
-                React.createElement(
-                  "button",
-                  {
-                    type: "button",
-                    className: "icon-btn danger",
-                    onClick: () => (x.own ? delOwn(x.key) : hideCal(x.name)),
-                    "aria-label": (x.own ? "Smazat " : "Skr\xFDt ") + x.name,
-                    title: x.own ? "Smazat" : "Skr\xFDt",
-                  },
-                  React.createElement(Icon, { name: x.own ? "Trash2" : "EyeOff", size: 14 }),
-                ),
+              return (
+                <li key={x.key} className="flex items-center gap-3 py-2.5 border-t border-line first:border-t-0">
+                  <span className="flex-1 min-w-0">
+                    <span className="block font-medium break-words">
+                      {x.name}
+                      {x.age ? ` · ${x.age} let` : ""}
+                    </span>
+                    <span className="block text-[13px] text-muted tnum">
+                      {x.kind === "svatek" ? "Svátek" : "Narozeniny"} {fmtShort(x.next)}
+                      {x.own ? "" : " · z kalendáře"}
+                    </span>
+                  </span>
+                  <span className={"chip tnum " + (d <= 1 ? "chip-ok" : "")}>{relDays(d)}</span>
+                  {x.own ? (
+                    <DelBtn label={"Smazat " + x.name} onClick={() => delOwn(x.key)} />
+                  ) : (
+                    <button type="button" className="icon-btn" onClick={() => hideCal(x.name)} aria-label={"Skrýt " + x.name} title="Skrýt z narozenin">
+                      <Icon name="EyeOff" size={16} />
+                    </button>
+                  )}
+                </li>
               );
             }),
           ),
@@ -3402,14 +3159,14 @@ function PeopleSection({ people, setPeople, cal = [], ns, setNs }) {
         React.createElement(
           "summary",
           { className: "cursor-pointer label" },
-          "Ru\u010Dn\u011B p\u0159idan\xED (",
+          "Ulo\u017Een\xED natrvalo (",
           people.length,
           ")",
         ),
         React.createElement(
           "ul",
           { className: "flex flex-col mt-2" },
-          people.map((p) =>
+          [...people].sort((a, b) => a.date.slice(5).localeCompare(b.date.slice(5))).map((p) =>
             React.createElement(
               "li",
               { key: p.id, className: "flex items-center gap-3 py-1.5 text-sm" },
@@ -3429,7 +3186,7 @@ function PeopleSection({ people, setPeople, cal = [], ns, setNs }) {
                   onClick: () => delOwn(p.id),
                   "aria-label": "Smazat " + p.name,
                 },
-                React.createElement(Icon, { name: "Trash2", size: 14 }),
+                React.createElement(TrashSvg, { size: 16 }),
               ),
             ),
           ),
@@ -3500,11 +3257,6 @@ function WatchSection({ watchers, setWatchers }) {
       React.createElement(
         "h3",
         { className: "font-display font-semibold flex items-center gap-2" },
-        React.createElement(
-          "span",
-          { className: "text-muted" },
-          React.createElement(Icon, { name: "Dog", size: 16 }),
-        ),
         "Hl\xEDdac\xED psi",
       ),
       React.createElement("span", { className: "label" }, "kontrola ka\u017Ed\xE9 3 h"),
@@ -3583,10 +3335,10 @@ function WatchSection({ watchers, setWatchers }) {
               "div",
               {
                 key: w.id,
-                className: "rounded-lg p-3 flex flex-col gap-2",
+                className: "rounded-2xl p-4 flex flex-col gap-2",
                 style: {
-                  background: "var(--panel2)",
-                  border: "1px solid " + (below ? "var(--ok)" : "var(--line)"),
+                  background: "var(--bg)",
+                  boxShadow: below ? "inset 0 0 0 1.5px var(--accent)" : "none",
                   opacity: w.active === !1 ? 0.55 : 1,
                 },
               },
@@ -3618,7 +3370,7 @@ function WatchSection({ watchers, setWatchers }) {
                   { className: "text-right" },
                   React.createElement(
                     "div",
-                    { className: "font-display font-bold text-xl tnum " + (below ? "text-ok" : "") },
+                    { className: "text-xl tnum " + (below ? "text-ok" : "") },
                     st.price ? kc(st.price) : "\u2014",
                   ),
                   React.createElement(
@@ -3629,58 +3381,26 @@ function WatchSection({ watchers, setWatchers }) {
                   ),
                 ),
               ),
-              React.createElement(
-                "div",
-                { className: "flex flex-wrap items-center gap-x-3 gap-y-2" },
-                below
-                  ? React.createElement(
-                      "span",
-                      { className: "chip chip-ok" },
-                      React.createElement(Icon, { name: "TrendingDown", size: 12 }),
-                      "Pod hranic\xED",
-                    )
-                  : st.price
-                    ? React.createElement(
-                        "span",
-                        { className: "chip" },
-                        "nad hranic\xED o ",
-                        kc(st.price - w.target),
-                      )
-                    : null,
-                st.lowest &&
-                  React.createElement("span", { className: "label tnum" }, "nejn\xED\u017E ", kc(st.lowest)),
-                React.createElement(Spark, { hist: st.history }),
-                React.createElement("span", { className: "label flex-1" }, ago(st.checked_at)),
-                React.createElement(
-                  "button",
-                  {
-                    className: "btn",
-                    style: { padding: "5px 10px" },
-                    disabled: busy[w.id] || !user,
-                    onClick: () => check(w),
-                  },
-                  React.createElement(Icon, { name: busy[w.id] ? "Loader2" : "RefreshCw", size: 13 }),
-                  busy[w.id] ? "Kontroluji\u2026" : "Zkontrolovat te\u010F",
-                ),
-                React.createElement(Toggle, {
-                  id: "w-on-" + w.id,
-                  on: w.active !== !1,
-                  onChange: (v) => upd(w.id, { active: v }),
-                  label: "Hl\xEDdat",
-                }),
-                React.createElement(
-                  "button",
-                  {
-                    className: "icon-btn danger",
-                    onClick: () => {
-                      setWatchers((p) => p.filter((x) => x.id !== w.id));
-                      toast("Smaz\xE1no: " + (w.name || "hl\xEDdac\xED pes"), () => setWatchers((p) => [...p, w]));
-                    },
-                    "aria-label": "Smazat hl\xEDdac\xEDho psa",
-                  },
-                  React.createElement(Icon, { name: "Trash2", size: 14 }),
-                ),
-              ),
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
+                {below ? <span className="chip chip-ok">Pod hranicí</span> : st.price ? <span className="chip">nad hranicí o {kc(st.price - w.target)}</span> : null}
+                {st.lowest && <span className="label tnum">nejníž {kc(st.lowest)}</span>}
+                <Spark hist={st.history} />
+                <span className="label">{ago(st.checked_at)}</span>
+              </div>,
+              <div className="flex items-center gap-2 pt-1">
+                <button className="btn btn-sm" disabled={busy[w.id] || !user} onClick={() => check(w)}>
+                  <Icon name={busy[w.id] ? "Loader2" : "RefreshCw"} size={13} />
+                  {busy[w.id] ? "Kontroluji…" : "Zkontrolovat teď"}
+                </button>
+                <span className="flex-1" />
+                <Toggle id={"w-on-" + w.id} on={w.active !== !1} onChange={(v) => upd(w.id, { active: v })} label={"Hlídat " + (w.name || host(w.url))} />
+                <DelBtn
+                  label={"Smazat hlídacího psa " + (w.name || host(w.url))}
+                  onClick={() =>
+                    del({ what: "hlídacího psa", name: w.name || host(w.url) }, () => setWatchers((p) => p.filter((x) => x.id !== w.id)), () => setWatchers((p) => [...p, w]))
+                  }
+                />
+              </div>,
               st.error &&
                 React.createElement(
                   "p",
@@ -3736,7 +3456,7 @@ function TimezoneCard({ ns, setNs }) {
     setMode = (on) => setNs({ ...S, tzMode: on ? "auto" : "manual", tz: on ? dev : S.tz || dev });
   return (
     <section className="card p-5 flex flex-col gap-4" aria-labelledby="tz-title">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h3 id="tz-title" className="font-display font-semibold">
           Časové pásmo připomínek
         </h3>
@@ -3859,9 +3579,6 @@ function CalendarCard({ icsUrl, setIcsUrl, g }) {
   return (
     <section className="card p-4 flex flex-col gap-3">
       <h3 className="font-display font-semibold flex items-center gap-2">
-        <span className="text-muted">
-          <Icon name="CalendarDays" size={16} />
-        </span>
         Google Kalendář
       </h3>
       <p className="text-sm text-muted">
@@ -3901,7 +3618,14 @@ function NotifTab(p) {
   return React.createElement(
     "div",
     { className: "flex flex-col gap-6" },
-    React.createElement(SectionHead, { icon: "Bell", title: "P\u0159ipom\xEDnky a hl\xEDd\xE1n\xED" }),
+    React.createElement(PageTitle, {
+      title: "P\u0159ipom\xEDnky",
+      sub: (() => {
+        const a = (p.reminders || []).filter((r) => r.active !== !1).length,
+          w = (p.watchers || []).filter((x) => x.active !== !1).length;
+        return `${a} ${plural(a, "aktivn\xED p\u0159ipom\xEDnka", "aktivn\xED p\u0159ipom\xEDnky", "aktivn\xEDch p\u0159ipom\xEDnek")} \xB7 ${w} ${plural(w, "hl\xEDdan\xFD produkt", "hl\xEDdan\xE9 produkty", "hl\xEDdan\xFDch produkt\u016F")} \xB7 narozeniny a sv\xE1tky z kalend\xE1\u0159e`;
+      })(),
+    }),
     React.createElement(DeviceNotif, null),
     React.createElement(
       "div",
@@ -3925,17 +3649,641 @@ function NotifTab(p) {
     React.createElement(CalendarCard, { icsUrl: p.icsUrl, setIcsUrl: p.setIcsUrl, g }),
   );
 }
+// ---------- výdělky ----------
+// Data (klíč „earn“): { rate, entries: [{ id, date, hours, rate, amount, note }], months: { "2026-11": { total, hours, n } } }
+// Záznamy zůstávají za aktuální a minulý měsíc. Starší se sečtou do „months“ a zůstane z nich jen sloupec v grafu.
+// Součet měsíce = „months“ (už sečtené) + záznamy, které ještě máme. Vždy počítej přes earnSum().
+const MONTHS_CS = ["leden", "únor", "březen", "duben", "květen", "červen", "červenec", "srpen", "září", "říjen", "listopad", "prosinec"],
+  MONTHS_SHORT = ["led", "úno", "bře", "dub", "kvě", "čvn", "čvc", "srp", "zář", "říj", "lis", "pro"],
+  EARN_INIT = { rate: 200, entries: [], months: {} },
+  ym = (iso) => iso.slice(0, 7),
+  ymAdd = (m, n) => {
+    const [y, mo] = m.split("-").map(Number),
+      d = new Date(y, mo - 1 + n, 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  },
+  hoursTxt = (h) => (Math.round(h * 100) / 100).toLocaleString("cs-CZ") + " h",
+  kcShort = (n) => (n >= 1e4 ? (Math.round(n / 100) / 10).toLocaleString("cs-CZ") + " tis." : kc(Math.round(n)));
+function earnSum(e, m) {
+  const o = { total: 0, hours: 0, n: 0, ...((e.months || {})[m] || {}) };
+  (e.entries || []).forEach((x) => {
+    if (ym(x.date) !== m) return;
+    o.total += Number(x.amount) || 0;
+    o.hours += Number(x.hours) || 0;
+    o.n++;
+  });
+  return o;
+}
+function rollEarn(e) {
+  const keep = ymAdd(ym(TODAY), -1),
+    old = [...new Set((e.entries || []).map((x) => ym(x.date)).filter((m) => m < keep))];
+  if (!old.length) return null;
+  const months = { ...(e.months || {}) };
+  old.forEach((m) => (months[m] = earnSum(e, m)));
+  return { ...e, months, entries: e.entries.filter((x) => ym(x.date) >= keep) };
+}
+function EarnChart({ e, cur }) {
+  const keys = Array.from({ length: 12 }, (_, i) => ymAdd(cur, i - 11)),
+    vals = keys.map((k) => earnSum(e, k).total),
+    max = Math.max(...vals, 1),
+    firstData = vals.findIndex((v) => v > 0),
+    shown = firstData < 0 ? keys.slice(-6) : keys.slice(Math.min(firstData, 6)),
+    sv = shown.map((k) => vals[keys.indexOf(k)]);
+  return (
+    <div className="card p-5">
+      <div className="flex items-end gap-1.5 sm:gap-3" style={{ height: 180 }} role="img" aria-label={"Výdělky po měsících: " + shown.map((k, i) => `${MONTHS_CS[+k.slice(5) - 1]} ${kc(sv[i])}`).join(", ")}>
+        {shown.map((k, i) => {
+          const v = sv[i],
+            isCur = k === cur;
+          return (
+            <div key={k} className="flex-1 min-w-0 h-full flex flex-col justify-end items-center gap-1.5" title={`${MONTHS_CS[+k.slice(5) - 1]} ${k.slice(0, 4)}: ${kc(v)}`}>
+              <span className="text-[11.5px] tnum text-muted whitespace-nowrap">{v ? kcShort(v).replace(" Kč", "") : ""}</span>
+              <div
+                className="w-full max-w-[44px] rounded-t-md rounded-b-sm"
+                style={{ height: `${Math.max(v ? 3 : 0, (v / max) * 128)}px`, background: isCur ? "var(--accent)" : "var(--teal)", opacity: isCur ? 1 : 0.85 }}
+              />
+            </div>
+          );
+        })}
+      </div>
+      <div className="flex gap-1.5 sm:gap-3 mt-2 pt-2 border-t border-line">
+        {shown.map((k) => (
+          <div key={k} className={"flex-1 min-w-0 text-center text-[12px] " + (k === cur ? "font-semibold" : "text-muted")}>
+            {MONTHS_SHORT[+k.slice(5) - 1]}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+function EarnTab({ earn, setEarn }) {
+  const e = { ...EARN_INIT, ...(earn || {}) },
+    cur = ym(TODAY),
+    last = ymAdd(cur, -1),
+    [view, setView] = useState(cur),
+    [mode, setMode] = useState(() => {
+      try {
+        return JSON.parse(localStorage.getItem(KEY + "earnMode")) || "range";
+      } catch {
+        return "range";
+      }
+    }),
+    [f, setF] = useState(() => ({ date: TODAY, from: "08:00", to: "16:00", pause: "", hours: "", rate: String(e.rate || 200), amount: "", note: "" }));
+  useEffect(() => {
+    try {
+      localStorage.setItem(KEY + "earnMode", JSON.stringify(mode));
+    } catch {}
+  }, [mode]);
+  useEffect(() => {
+    const r = rollEarn(e);
+    r && setEarn(r);
+  }, [earn]);
+  const byMonth = (m) => (e.entries || []).filter((x) => ym(x.date) === m).sort((a, b) => b.date.localeCompare(a.date) || (b.ts || 0) - (a.ts || 0)),
+    entries = byMonth(cur),
+    shown = view === cur ? entries : byMonth(view),
+    // Co z měsíce zbylo jen jako součet (sečteno starší verzí, která minulý měsíc mazala).
+    rest = (e.months || {})[view],
+    viewSum = earnSum(e, view),
+    nameOf = (m) => MONTHS_CS[+m.slice(5) - 1],
+    total = entries.reduce((s2, x) => s2 + (Number(x.amount) || 0), 0),
+    hours = entries.reduce((s2, x) => s2 + (Number(x.hours) || 0), 0),
+    hourEarn = entries.filter((x) => x.hours).reduce((s2, x) => s2 + (Number(x.amount) || 0), 0),
+    avg = hours ? Math.round(hourEarn / hours) : 0,
+    prev = earnSum(e, last),
+    year = Array.from({ length: +cur.slice(5) }, (_, i) => earnSum(e, ymAdd(cur, -i)).total).reduce((a, b) => a + b, 0),
+    num = (v) => Number(String(v).replace(",", ".")) || 0,
+    // Od–do: přes půlnoc se počítá do dalšího dne (22:00–06:00 = 8 h), pauza v minutách se odečte.
+    rangeH = (() => {
+      const m = (t) => (/^\d{1,2}:\d{2}$/.test(t || "") ? +t.split(":")[0] * 60 + +t.split(":")[1] : null),
+        a = m(f.from),
+        b = m(f.to);
+      if (a === null || b === null || a === b) return 0;
+      const mins = (b > a ? b - a : b + 1440 - a) - num(f.pause);
+      return mins > 0 ? Math.round((mins / 60) * 100) / 100 : 0;
+    })(),
+    workH = mode === "range" ? rangeH : num(f.hours),
+    preview = mode === "amount" ? Math.round(num(f.amount)) : Math.round(workH * num(f.rate)),
+    notes = [...new Set((e.entries || []).map((x) => x.note).filter(Boolean))].slice(0, 12),
+    valid = f.date && preview > 0,
+    add = (ev) => {
+      ev.preventDefault();
+      if (!valid) return;
+      const base = { id: uid(), ts: Date.now(), date: f.date, amount: preview, note: f.note.trim() },
+        item =
+          mode === "amount"
+            ? base
+            : mode === "range"
+              ? { ...base, from: f.from, to: f.to, pause: num(f.pause) || void 0, hours: rangeH, rate: num(f.rate) }
+              : { ...base, hours: num(f.hours), rate: num(f.rate) };
+      setEarn({ ...e, rate: mode === "amount" ? e.rate : num(f.rate), entries: [...(e.entries || []), item] });
+      setF({ ...f, hours: "", amount: "", note: "" });
+      const m = ym(f.date);
+      m < last ? toast("Záznam je ze staršího měsíce, přičetl jsem ho jen do grafu.") : setView(m < cur ? last : cur);
+    },
+    delEntry = (x) =>
+      del(
+        { what: "záznam", name: (x.note || "Výdělek") + " · " + kc(x.amount) },
+        () => setEarn((p) => ({ ...EARN_INIT, ...p, entries: (p.entries || []).filter((y) => y.id !== x.id) })),
+        () => setEarn((p) => ({ ...EARN_INIT, ...p, entries: [...(p.entries || []), x] })),
+      ),
+    delRest = (m, r) =>
+      del(
+        { what: "součet", name: nameOf(m) + " · " + kc(r.total), body: "Součet zmizí i z grafu. Hodí se to, když chceš dny zapsat znovu po jednom." },
+        () =>
+          setEarn((p) => {
+            const months = { ...(p.months || {}) };
+            delete months[m];
+            return { ...p, months };
+          }),
+        () => setEarn((p) => ({ ...p, months: { ...(p.months || {}), [m]: r } })),
+      ),
+    mName = nameOf(cur);
+  return (
+    <div className="flex flex-col gap-8">
+      <PageTitle
+        title="Výdělky"
+        sub={
+          entries.length ? (
+            <>
+              {mName[0].toUpperCase() + mName.slice(1)}: <b className="tnum">{kc(total)}</b>
+              {hours > 0 && (
+                <>
+                  {" "}
+                  za {hoursTxt(hours)} · průměr <b className="tnum">{kc(avg)}/h</b>
+                </>
+              )}
+            </>
+          ) : (
+            `V ${mName === "leden" ? "lednu" : "tomhle měsíci"} zatím nic. Zapiš první odpracovaný den.`
+          )
+        }
+      />
+      <div className="card strip">
+        {[
+          ["Tento měsíc", kc(total), entries.length + " " + plural(entries.length, "záznam", "záznamy", "záznamů"), !0],
+          ["Odpracováno", hoursTxt(hours), avg ? `průměr ${kc(avg)}/h` : "zatím bez hodin"],
+          ["Minulý měsíc", prev.n ? kc(prev.total) : "—", nameOf(last) + (prev.hours ? " · " + hoursTxt(prev.hours) : "")],
+          [`Letos (${cur.slice(0, 4)})`, kc(year), "včetně tohoto měsíce"],
+        ].map(([l, v, h, hi]) => (
+          <div key={l} className="min-w-0">
+            <div className="label">{l}</div>
+            <div className="v break-words" style={hi ? { color: "var(--accent)" } : null}>
+              {v}
+            </div>
+            <div className="h">{h}</div>
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-8 lg:grid-cols-[340px_minmax(0,1fr)] items-start">
+        <Composer label="Zapsat výdělek">
+          <form onSubmit={add} className="card p-5 flex flex-col gap-4">
+            <Seg
+              value={mode}
+              onChange={setMode}
+              options={[
+                { id: "range", label: "Od–do" },
+                { id: "hours", label: "Hodiny" },
+                { id: "amount", label: "Částka" },
+              ]}
+            />
+            <label className="flex flex-col gap-1">
+              <span className="label">Datum</span>
+              <input id="earn-date" type="date" className="field" value={f.date} onChange={(x) => setF({ ...f, date: x.target.value })} />
+            </label>
+            {mode === "range" && (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="flex flex-col gap-1 min-w-0">
+                    <span className="label">Od</span>
+                    <input id="earn-from" type="time" step="300" className="field tnum" value={f.from} onChange={(x) => setF({ ...f, from: x.target.value })} />
+                  </label>
+                  <label className="flex flex-col gap-1 min-w-0">
+                    <span className="label">Do</span>
+                    <input id="earn-to" type="time" step="300" className="field tnum" value={f.to} onChange={(x) => setF({ ...f, to: x.target.value })} />
+                  </label>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="flex flex-col gap-1 min-w-0">
+                    <span className="label">Pauza (min)</span>
+                    <input id="earn-pause" type="number" inputMode="numeric" min="0" step="5" className="field tnum" placeholder="0" value={f.pause} onChange={(x) => setF({ ...f, pause: x.target.value })} />
+                  </label>
+                  <label className="flex flex-col gap-1 min-w-0">
+                    <span className="label">Sazba (Kč/h)</span>
+                    <input id="earn-rate" type="number" inputMode="decimal" min="0" className="field tnum" value={f.rate} onChange={(x) => setF({ ...f, rate: x.target.value })} />
+                  </label>
+                </div>
+              </>
+            )}
+            {mode === "hours" && (
+              <div className="grid grid-cols-2 gap-3">
+                <label className="flex flex-col gap-1 min-w-0">
+                  <span className="label">Hodiny</span>
+                  <input id="earn-hours" type="number" inputMode="decimal" min="0" step="0.25" className="field tnum" placeholder="8" value={f.hours} onChange={(x) => setF({ ...f, hours: x.target.value })} />
+                </label>
+                <label className="flex flex-col gap-1 min-w-0">
+                  <span className="label">Sazba (Kč/h)</span>
+                  <input id="earn-rate" type="number" inputMode="decimal" min="0" className="field tnum" value={f.rate} onChange={(x) => setF({ ...f, rate: x.target.value })} />
+                </label>
+              </div>
+            )}
+            {mode === "amount" && (
+              <label className="flex flex-col gap-1">
+                <span className="label">Částka (Kč)</span>
+                <input id="earn-amount" type="number" inputMode="decimal" min="0" className="field tnum" placeholder="třeba 3500" value={f.amount} onChange={(x) => setF({ ...f, amount: x.target.value })} />
+              </label>
+            )}
+            <label className="flex flex-col gap-1">
+              <span className="label">Co to bylo</span>
+              <input id="earn-note" className="field" list="earn-notes" placeholder="třeba LPP drony – nálet skladu" value={f.note} onChange={(x) => setF({ ...f, note: x.target.value })} />
+              <datalist id="earn-notes">
+                {notes.map((n) => (
+                  <option key={n} value={n} />
+                ))}
+              </datalist>
+            </label>
+            <div className="flex items-center justify-between gap-3 pt-1">
+              <span className="tnum">
+                <span className="label block">Vyděláno{mode !== "amount" && workH > 0 ? ` · ${hoursTxt(workH)}` : ""}</span>
+                <span className="text-[22px]">{kc(preview)}</span>
+              </span>
+              <button className="btn btn-primary" style={{ height: 44 }} type="submit" disabled={!valid}>
+                <Icon name="Plus" size={15} />
+                Zapsat
+              </button>
+            </div>
+          </form>
+        </Composer>
+        <div className="flex flex-col gap-8 min-w-0">
+          <section>
+            <SectionHead title="Záznamy">
+              <span className="label tnum">{kc(viewSum.total)}</span>
+            </SectionHead>
+            <div className="mb-3">
+              <Seg
+                value={view}
+                onChange={setView}
+                options={[cur, last].map((m) => ({ id: m, label: nameOf(m)[0].toUpperCase() + nameOf(m).slice(1) }))}
+              />
+            </div>
+            {shown.length === 0 && !rest ? (
+              <Empty>{view === cur ? "Tady se objeví každý zapsaný den. Záznamy uvidíš i celý další měsíc, pak zůstane jen součet v grafu." : "Za minulý měsíc tu nic není."}</Empty>
+            ) : (
+              <div className="card list">
+                {rest && (
+                  <div className="row flex items-center gap-3">
+                    <div className="flex-1 min-w-0">
+                      <div className="font-medium">Sečteno bez podrobností</div>
+                      <div className="text-[13px] text-muted tnum">
+                        {rest.n} {plural(rest.n, "záznam", "záznamy", "záznamů")}
+                        {rest.hours ? ` · ${hoursTxt(rest.hours)}` : ""}
+                      </div>
+                    </div>
+                    <div className="tnum text-[15.5px] font-medium text-right whitespace-nowrap">{kc(rest.total)}</div>
+                    <span className="-mr-2">
+                      <DelBtn label={"Smazat součet za " + nameOf(view)} onClick={() => delRest(view, rest)} />
+                    </span>
+                  </div>
+                )}
+                {shown.map((x) => (
+                  <div key={x.id} className="row flex items-center gap-3">
+                    <div className="w-[56px] flex-none text-[15px] font-medium tnum leading-tight whitespace-nowrap">
+                      {parse(x.date).getDate()}. {parse(x.date).getMonth() + 1}.
+                      <div className="text-[12px] text-muted font-normal">{parse(x.date).toLocaleDateString("cs-CZ", { weekday: "short" })}</div>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-medium break-words">{x.note || "Bez popisu"}</div>
+                      <div className="text-[13px] text-muted tnum">
+                        {x.from ? `${x.from}–${x.to}${x.pause ? ` (pauza ${x.pause} min)` : ""} · ` : ""}
+                        {x.hours ? `${hoursTxt(x.hours)} × ${kc(x.rate)}` : "pevná částka"}
+                      </div>
+                    </div>
+                    <div className="tnum text-[15.5px] font-medium text-right whitespace-nowrap">{kc(x.amount)}</div>
+                    <span className="-mr-2">
+                      <DelBtn label={"Smazat záznam " + (x.note || "") + " " + kc(x.amount)} onClick={() => delEntry(x)} />
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+          <section>
+            <SectionHead title="Po měsících">
+              <span className="label">starší než minulý měsíc jen jako součet</span>
+            </SectionHead>
+            <EarnChart e={e} cur={cur} />
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
 const TABS = [
-  { id: "plan", label: "\u010Casov\xE1 osa & testy", icon: "CalendarDays" },
-  { id: "todo", label: "Co te\u010F d\u011Blat", icon: "ListTodo" },
-  { id: "shop", label: "N\xE1kupy & budget", icon: "ShoppingCart" },
-  { id: "bucket", label: "Bucket List", icon: "Target" },
-  { id: "notif", label: "P\u0159ipom\xEDnky", icon: "Bell" },
-  { id: "resell", label: "Resell", icon: "Shirt" },
+  { id: "home", label: "Přehled", short: "Přehled", icon: "LayoutDashboard" },
+  { id: "plan", label: "Časová osa", short: "Osa", icon: "CalendarDays" },
+  { id: "todo", label: "Co teď dělat", short: "Úkoly", icon: "ListTodo" },
+  { id: "earn", label: "Výdělky", short: "Výdělky", icon: "Wallet" },
+  { id: "shop", label: "Nákupy", short: "Nákupy", icon: "ShoppingBag" },
+  { id: "bucket", label: "Bucket list", short: "Cíle", icon: "Target" },
+  { id: "notif", label: "Připomínky", short: "Připomínky", icon: "Bell" },
+  { id: "resell", label: "Resell", short: "Resell", icon: "Shirt" },
 ];
+// ---------- přehled ----------
+const CAT_DOT = { skola: "#3f51b5", osobni: "#a3195b", resell: "#0b7a3e", video: "#c8321f" },
+  byUrgency = (a, b) => (a.due || "9999").localeCompare(b.due || "9999") || PRIO[a.prio].rank - PRIO[b.prio].rank,
+  dueText = (t) => {
+    if (!t.due) return "bez termínu";
+    const d = diffDays(t.due);
+    return d < 0 ? `po termínu ${-d} ${dny(-d)}` : relDays(d);
+  },
+  finishTask = (t, setTasks) => {
+    setTasks((p) => p.filter((x) => x.id !== t.id));
+    toast("Hotovo: " + t.text, () => setTasks((p) => [t, ...p]));
+  };
+// Skleněná koule: hladina stoupá, jak se událost blíží (plná = dnes).
+function Orb({ fill }) {
+  const y = 100 - Math.max(0.06, Math.min(1, fill)) * 84;
+  return (
+    <div className="orb" aria-hidden="true">
+      <svg viewBox="0 0 100 100">
+        <g className="lv">
+          <path className="w1" d={`M0 ${y - 4} q12 -7 25 0 t25 0 t25 0 t25 0 V100 H0z`} />
+          <path className="w2" d={`M0 ${y} q12 6 25 0 t25 0 t25 0 t25 0 V100 H0z`} />
+        </g>
+      </svg>
+    </div>
+  );
+}
+// Jeden hlavní úkol přes celou šířku: buď hotovo, nebo odložit o den.
+function FocusCard({ task: t, setTasks, left }) {
+  const c = TASK_CATS.find((x) => x.id === t.cat) || TASK_CATS[0],
+    later = () => {
+      const due = addDays(t.due && t.due > TODAY ? t.due : TODAY, 1);
+      setTasks((p) => p.map((x) => (x.id === t.id ? { ...x, due } : x)));
+      toast("Odloženo na " + fmtShort(due), () => setTasks((p) => p.map((x) => (x.id === t.id ? t : x))));
+    };
+  return (
+    <section className={"focus" + (left > 2 ? " st2" : left > 1 ? " st1" : "")} aria-label="Teď na řadě">
+      <div className="card" key={t.id}>
+        <div className="fk">
+          <span className="flex items-center gap-2">
+            <span className="dot" style={{ background: CAT_DOT[c.id] }} />
+            {c.label}
+          </span>
+          <span className={t.due && diffDays(t.due) < 0 ? "late" : ""}>{dueText(t)}</span>
+        </div>
+        <div className="ft">{t.text}</div>
+        <div className="fa">
+          <button type="button" className="btn" onClick={later}>
+            Odložit o den
+          </button>
+          <button type="button" className="btn btn-primary" onClick={() => finishTask(t, setTasks)}>
+            Hotovo
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+function HomeTab({ events, tests, tasks, setTasks, shop, subs, earn, goals, go }) {
+  const now = new Date(),
+    next = events
+      .filter((e) => e.date && diffDays(e.end || e.date) >= 0)
+      .sort((a, b) => a.date.localeCompare(b.date))[0],
+    c = next && countdown(next),
+    nd = next ? Math.max(0, diffDays(next.date)) : 0,
+    test = tests.filter((t) => !t.done && t.date && diffDays(t.date) >= 0).sort((a, b) => a.date.localeCompare(b.date)),
+    open = tasks.filter((t) => !t.done).sort(byUrgency),
+    cart = shop.filter((i) => i.status !== "bought"),
+    E = { ...EARN_INIT, ...(earn || {}) },
+    cur = ym(TODAY),
+    monthSum = (E.entries || []).filter((x) => ym(x.date) === cur).reduce((a, x) => a + (Number(x.amount) || 0), 0),
+    bars = Array.from({ length: 6 }, (_, i) => ymAdd(cur, i - 5)).map((k) => earnSum(E, k).total),
+    top = Math.max(...bars, 1),
+    days = Array.from({ length: 14 }, (_, i) => addDays(TODAY, i)).map((d) => ({
+      d,
+      n:
+        events.filter((e) => e.date && d >= e.date && d <= (e.end && e.end >= e.date ? e.end : e.date)).length +
+        tests.filter((t) => !t.done && t.date === d).length +
+        open.filter((t) => t.due === d).length,
+    })),
+    goalsDone = goals.filter((g) => g.status === "done").length,
+    goalsOn = goals.filter((g) => g.status === "active").length;
+  return (
+    <div className="flex flex-col gap-5">
+      <PageTitle
+        greet
+        title={`${greet(now)}, Robine`}
+        sub={
+          <>
+            {todayFinding({ events, tests, tasks })}
+            {deviceTZ() !== HOME_TZ ? " Místní čas " + tzCity(deviceTZ()) + "." : ""}
+          </>
+        }
+      />
+      <div className="wg">
+        <button type="button" className="card w-date" onClick={() => go("plan")} aria-label={"Dnes " + fmtDay(TODAY)}>
+          <span className="wt first-up">{now.toLocaleDateString("cs-CZ", { weekday: "long" })}</span>
+          <span className="w-num tnum">{now.getDate()}</span>
+          <span className="ws">
+            {MONTHS_CS[now.getMonth()]} · týden {isoWeek(now)}
+          </span>
+        </button>
+        <button type="button" className="card" onClick={() => go("plan")}>
+          {next ? (
+            <>
+              <span className="w-orb">
+                <span className={isNaN(Number(c.big)) ? "w-word" : "w-big tnum"}>{isNaN(Number(c.big)) ? c.big.toLowerCase() : c.big}</span>
+                <Orb fill={1 - nd / 45} />
+              </span>
+              <span className="min-w-0 w-full">
+                <span className="wt block w-clip">{next.title}</span>
+                <span className="ws block">{c.live && c.note !== "je to tady" ? c.note : nd > 1 ? `za ${nd} ${dny(nd)}` : fmtDay(next.date)}</span>
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="wt">Odpočet</span>
+              <span className="ws">Přidej událost a uvidíš, za kolik dní to je.</span>
+            </>
+          )}
+        </button>
+        <section className="card w2 w-tasks">
+          <div className="wh">
+            <h2>Teď na řadě</h2>
+            <button type="button" className="w-link tnum" onClick={() => go("todo")}>
+              {open.length > 3 ? `Všech ${open.length}` : "Úkoly"}
+            </button>
+          </div>
+          {open.length === 0 ? (
+            <p className="ws">Nic otevřeného. Užij si klid.</p>
+          ) : (
+            open.slice(0, 3).map((t) => (
+              <div key={t.id} className="wr">
+                <Check on={!1} onClick={() => finishTask(t, setTasks)} label={"Označit jako hotové: " + t.text} />
+                <span className="flex-1 min-w-0">
+                  <span className="block font-medium break-words leading-snug">{t.text}</span>
+                  <span className="ws" style={t.due && diffDays(t.due) < 0 ? { color: "var(--danger)" } : null}>
+                    {dueText(t)}
+                  </span>
+                </span>
+                <span className="dot" style={{ background: CAT_DOT[t.cat] || CAT_DOT.osobni }} />
+              </div>
+            ))
+          )}
+        </section>
+        <button type="button" className="card" onClick={() => go("earn")}>
+          <span className="wt">Výdělky</span>
+          <span className="w-spark" aria-hidden="true">
+            {bars.map((v, i) => (
+              <i key={i} style={{ height: Math.max(9, (v / top) * 100) + "%" }} />
+            ))}
+          </span>
+          <span className="w-mid tnum">{kc(monthSum)}</span>
+        </button>
+        <button type="button" className="card" onClick={() => go("shop")}>
+          <span className="wt">Nákupy</span>
+          <span className="w-big tnum">{cart.length}</span>
+          <span className="ws tnum">za {kc(cart.reduce((a, i) => a + (Number(i.price) || 0), 0))}</span>
+        </button>
+        <section className="card w2">
+          <div className="wh">
+            <h2>Dva týdny dopředu</h2>
+          </div>
+          <div className="w-days">
+            {days.map(({ d, n }) => (
+              <span key={d} title={`${fmtDay(d)}: ${n || "nic"}`}>
+                <i className={n ? "f" : ""} style={{ height: 12 + Math.min(n, 4) * 15 }} />
+                <span className={"tnum" + (d === TODAY ? " t" : "")}>{parse(d).getDate()}</span>
+              </span>
+            ))}
+          </div>
+        </section>
+        <button type="button" className="card w2 w-row" onClick={() => go("plan")}>
+          <span className="wt">Škola</span>
+          {test.length ? (
+            test.slice(0, 2).map((t) => (
+              <span key={t.id} className="wl">
+                <span className="min-w-0 flex-1 break-words">{testTitle(t)}</span>
+                <b className="tnum">{relDays(diffDays(t.date))}</b>
+              </span>
+            ))
+          ) : (
+            <span className="ws">Žádný test na obzoru.</span>
+          )}
+        </button>
+        <button type="button" className="card w2 w-row" onClick={() => go("bucket")}>
+          <span className="wl">
+            <span className="wt">Bucket list</span>
+            <b className="tnum">
+              {goalsDone} z {goals.length}
+            </b>
+          </span>
+          <span className="bar block w-full">
+            <span style={{ width: (goals.length ? (goalsDone / goals.length) * 100 : 0) + "%" }} />
+          </span>
+          <span className="ws">{goalsOn ? `${goalsOn} ${plural(goalsOn, "cíl právě řešíš", "cíle právě řešíš", "cílů právě řešíš")}` : "Vyber si cíl, do kterého se pustíš."}</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+// Rychlé přidání z tlačítka plus, ať jsi kdekoliv.
+function QuickAdd({ start, onClose, add }) {
+  const [k, setK] = useState(start),
+    [f, setF] = useState({ text: "", date: "", cat: "skola", subject: "", price: "" }),
+    ok = k === "test" ? f.subject && f.date : f.text.trim(),
+    save = (e) => {
+      e.preventDefault();
+      if (!ok) return;
+      const id = uid(),
+        text = f.text.trim();
+      k === "task" && add.task({ id, text, cat: f.cat, due: f.date, prio: "mid", done: !1 });
+      k === "test" && add.test({ id, subject: f.subject, topic: text, date: f.date, weight: 10, done: !1 });
+      k === "event" && add.event({ id, title: text, date: f.date, icon: "CalendarDays" });
+      k === "shop" && add.shop({ id, name: text, cat: "osobni", price: Number(f.price) || 0, must: !1, status: "wait" });
+      onClose();
+      toast("Přidáno: " + (k === "test" ? f.subject : text));
+    };
+  return (
+    <Modal title="Přidat" onClose={onClose}>
+      <form onSubmit={save} className="flex flex-col gap-4">
+        <Seg
+          value={k}
+          onChange={setK}
+          options={[
+            { id: "task", label: "Úkol" },
+            { id: "test", label: "Test" },
+            { id: "event", label: "Událost" },
+            { id: "shop", label: "Nákup" },
+          ]}
+        />
+        {k === "test" && (
+          <label className="flex flex-col gap-1">
+            <span className="label">Předmět</span>
+            <select id="q-subject" className="field" value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })}>
+              <option value="" disabled>
+                Vyber předmět…
+              </option>
+              {PREDMETY.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label className="flex flex-col gap-1">
+          <span className="label">{k === "test" ? "Téma (nepovinné)" : "Název"}</span>
+          <input id="q-text" autoFocus className="field" value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} />
+        </label>
+        <div className={k === "task" ? "grid gap-3 grid-cols-2" : ""}>
+          {k === "task" && (
+            <label className="flex flex-col gap-1 min-w-0">
+              <span className="label">Kategorie</span>
+              <select id="q-cat" className="field" value={f.cat} onChange={(e) => setF({ ...f, cat: e.target.value })}>
+                {TASK_CATS.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {k === "shop" ? (
+            <label className="flex flex-col gap-1 min-w-0">
+              <span className="label">Cena (Kč)</span>
+              <input id="q-price" type="number" min="0" inputMode="numeric" className="field tnum" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} />
+            </label>
+          ) : (
+            <label className="flex flex-col gap-1 min-w-0">
+              <span className="label">{k === "task" ? "Termín" : "Datum"}</span>
+              <input id="q-date" type="date" className="field" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} />
+            </label>
+          )}
+        </div>
+        <button className="btn btn-primary" style={{ height: 50 }} type="submit" disabled={!ok}>
+          Přidat
+        </button>
+      </form>
+    </Modal>
+  );
+}
+function Mark({ sub }) {
+  return (
+    <div className="mark">
+      <span className="mark-glyph" aria-hidden="true">
+        R
+      </span>
+      <span className="min-w-0">
+        <span className="mark-name block">Řídicí panel</span>
+        {sub && <span className="mark-sub block">{sub}</span>}
+      </span>
+    </div>
+  );
+}
 function App() {
   useDayRollover();
-  const [tabRaw, setTab] = usePersist("tab", "plan"),
+  const [tabRaw, setTab] = usePersist("tab2", "home"),
     { user: rsUser } = useSyncStatus(),
     rsRole = window.RPResell.useRole(Sync.client, rsUser),
     limited = rsRole === "member",
@@ -3946,7 +4294,7 @@ function App() {
       : limited
         ? "resell"
         : (tabRaw === "resell" && !canResell) || !TABS.some((t) => t.id === tabRaw)
-          ? "plan"
+          ? "home"
           : tabRaw,
     [events, setEvents] = usePersist("events3", initEvents),
     [tests, setTests] = usePersist("tests", []),
@@ -3954,6 +4302,7 @@ function App() {
     [shop, setShop] = usePersist("shop", SEED_SHOP),
     [subs, setSubs] = usePersist("subs", []),
     [reminders, setReminders] = usePersist("reminders", []),
+    [earn, setEarn] = usePersist("earn", EARN_INIT),
     [people, setPeople] = usePersist("people", []),
     [watchers, setWatchers] = usePersist("watchers", []),
     [ns, setNs] = usePersist("notifSettings", DEFAULT_NS),
@@ -4004,161 +4353,173 @@ function App() {
         tests.filter((t) => !t.done && diffDays(t.date) >= 0).sort((a, b) => a.date.localeCompare(b.date))[0],
       [tests],
     ),
-    now = new Date(),
     counts = {
-      plan: tests.filter((t) => !t.done).length,
-      todo: tasks.filter((t) => !t.done).length,
+      plan: tests.filter((t) => !t.done && diffDays(t.date) >= 0 && diffDays(t.date) <= 1).length,
+      todo: tasks.filter((t) => !t.done && t.due && diffDays(t.due) <= 0).length,
+    },
+    _typing = useTypingClass(),
+    [more, setMore] = useState(!1),
+    [quick, setQuick] = useState(!1),
+    navTabs = TABS.filter((t) => !rsLoading && (limited ? t.id === "resell" : t.id !== "resell" || canResell)),
+    go = (id) => {
+      setTab(id);
+      window.scrollTo(0, 0);
     };
-  return React.createElement(
-    "div",
-    { className: "min-h-screen" },
-    React.createElement(
-      "header",
-      {
-        className: "sticky z-20 border-b border-line",
-        style: { top: "env(safe-area-inset-top, 0px)", background: "var(--bg)" },
-      },
-      React.createElement(
-        "div",
-        { className: "gutter" },
-        React.createElement(
-          "div",
-          { className: "max-w-6xl mx-auto pt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2" },
-          React.createElement(
-            "div",
-            { className: "min-w-0" },
-            React.createElement(
-              "div",
-              { className: "label" },
-              now.toLocaleDateString("cs-CZ", {
-                weekday: "long",
-                day: "numeric",
-                month: "long",
-                year: "numeric",
-              }),
-              " \xB7 t\xFDden ",
-              isoWeek(now),
-              deviceTZ() !== HOME_TZ ? " \xB7 m\xEDstn\xED \u010Das " + tzCity(deviceTZ()) : "",
-            ),
-            React.createElement(
-              "h1",
-              { className: "text-[22px] sm:text-2xl font-semibold tracking-tight" },
-              limited ? "Resell" : "\u0158\xEDdic\xED panel R.P.",
-            ),
-          ),
-          React.createElement(
-            "div",
-            { className: "flex flex-wrap gap-2" },
-            React.createElement(SyncChip, { onClick: () => setPanel(!0) }),
-            !limited &&
-              next &&
-              React.createElement(
-                "div",
-                { className: "card px-3 py-2 flex items-center gap-2 text-sm" },
-                React.createElement(Icon, { name: "Timer", size: 15, className: "text-muted" }),
-                React.createElement("span", { className: "text-muted" }, "Nejbl\xED\u017E:"),
-                React.createElement("span", { className: "font-medium" }, next.title),
-                React.createElement(
-                  "span",
-                  { className: "chip chip-solid tnum" },
-                  diffDays(next.date) === 0
-                    ? "Dnes"
-                    : diffDays(next.date) === 1
-                      ? "Z\xEDtra"
-                      : diffDays(next.date) + " " + dny(diffDays(next.date)),
-                ),
-              ),
-            !limited &&
-              nextTest &&
-              React.createElement(
-                "div",
-                { className: "card px-3 py-2 hidden md:flex items-center gap-2 text-sm" },
-                React.createElement(Icon, { name: "GraduationCap", size: 15, className: "text-muted" }),
-                React.createElement("span", { className: "font-medium" }, nextTest.subject),
-                React.createElement("span", { className: "text-muted" }, fmtShort(nextTest.date)),
-              ),
-          ),
-        ),
-        React.createElement(
-          "nav",
-          { className: "max-w-6xl mx-auto scroll-x", role: "tablist" },
-          React.createElement(
-            "div",
-            { className: "flex w-max" },
-            TABS.filter(
-              (t) =>
-                !rsLoading &&
-                (limited ? t.id === "resell" : (t.id !== "resell" || canResell)),
-            ).map((t) =>
-              React.createElement(
-                "button",
-                {
-                  key: t.id,
-                  role: "tab",
-                  "aria-selected": tab === t.id,
-                  className: "tab",
-                  onClick: () => setTab(t.id),
-                },
-                React.createElement(Icon, { name: t.icon, size: 16 }),
-                t.label,
-                counts[t.id] > 0 &&
-                  React.createElement(
-                    "span",
-                    { className: "chip", style: { padding: "0 7px" } },
-                    counts[t.id],
-                  ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ),
-    React.createElement(
-      "main",
-      { className: "gutter", style: { paddingBlock: "28px 64px" } },
-      React.createElement(
-        "div",
-        { className: "max-w-6xl mx-auto" },
-        tab === "plan" && React.createElement(PlanTab, { events, setEvents, tests, setTests }),
-        tab === "todo" && React.createElement(TodoTab, { tasks, setTasks }),
-        tab === "shop" && React.createElement(ShopTab, { shop, setShop, subs, setSubs }),
-        tab === "bucket" && React.createElement(BucketTab, { goals, setGoals }),
-        tab === "resell" &&
-          React.createElement(window.RPResell.ResellTab, {
-            client: Sync.client,
-            user: rsUser,
-            role: rsRole,
-            onLogin: () => setPanel(!0),
-          }),
-        rsLoading &&
-          React.createElement("p", { className: "text-muted" }, "Ov\u011B\u0159uji p\u0159\xEDstup\u2026"),
-        tab === "notif" &&
-          React.createElement(NotifTab, {
-            reminders,
-            setReminders,
-            people,
-            setPeople,
-            watchers,
-            setWatchers,
-            ns,
-            setNs,
-            icsUrl,
-            setIcsUrl,
-          }),
-      ),
-    ),
-    React.createElement(ToastHost, null),
-    panel &&
-      React.createElement(
-        Modal,
-        { title: "\xDA\u010Det a synchronizace", onClose: () => setPanel(!1) },
-        React.createElement(AccountPanel, null),
-        React.createElement(
-          "div",
-          { className: "border-t border-line pt-4" },
-          !limited && React.createElement(DataBackup, { allowImport: !0 }),
-        ),
-      ),
+  // Po přepnutí záložky se sklo (sklo.js) přepočítá na nové prvky.
+  useEffect(() => {
+    window.LiquidGlassRefraction && window.LiquidGlassRefraction.refresh();
+  }, [tab, limited]);
+  const navLabel = limited ? "Resell" : "Robin Petrus",
+    // Na iPhonu se do spodní lišty vejde 5 položek: Přehled, Úkoly, Osa, Výdělky + „Více“.
+    PRIMARY = ["home", "todo", "plan", "earn"],
+    over = navTabs.length > 5,
+    barTabs = over ? navTabs.filter((t) => PRIMARY.includes(t.id)) : navTabs,
+    moreTabs = over ? navTabs.filter((t) => !PRIMARY.includes(t.id)) : [];
+  return (
+    <div className="shell">
+      <aside className="side" aria-label="Navigace" data-refract="1.2" data-refract-blur="12" data-refract-bezel="24">
+        <Mark sub={navLabel} />
+        {!limited && (
+          <nav className="nav">
+            {navTabs.map((t) => (
+              <button key={t.id} type="button" aria-current={tab === t.id ? "page" : void 0} onClick={() => go(t.id)}>
+                <Icon name={t.icon} size={17} />
+                {t.label}
+                {counts[t.id] > 0 && <span className="count" title={t.id === "plan" ? "Testy dnes a zítra" : "Úkoly na dnes a po termínu"}>{counts[t.id]}</span>}
+              </button>
+            ))}
+          </nav>
+        )}
+        {!limited && (
+          <button type="button" className="btn btn-primary side-add" onClick={() => setQuick(!0)}>
+            <Icon name="Plus" size={16} />
+            Přidat
+          </button>
+        )}
+        <div className="side-foot">
+          <div className="text-[12px] text-muted px-1">
+            {new Date().toLocaleDateString("cs-CZ", { weekday: "long", day: "numeric", month: "long" })}
+          </div>
+          <SyncChip onClick={() => setPanel(!0)} />
+        </div>
+      </aside>
+      <header className="topbar gutter">
+        <div className="topbar-in">
+          <Mark />
+          <SyncChip onClick={() => setPanel(!0)} compact />
+        </div>
+      </header>
+      <main className="sheet">
+        <div className="page gutter" key={tab}>
+          {tab === "home" && <HomeTab events={events} tests={tests} tasks={tasks} setTasks={setTasks} shop={shop} subs={subs} earn={earn} goals={goals} go={go} />}
+          {tab === "plan" && <PlanTab events={events} setEvents={setEvents} tests={tests} setTests={setTests} tasks={tasks} />}
+          {tab === "todo" && <TodoTab tasks={tasks} setTasks={setTasks} />}
+          {tab === "earn" && <EarnTab earn={earn} setEarn={setEarn} />}
+          {tab === "shop" && <ShopTab shop={shop} setShop={setShop} subs={subs} setSubs={setSubs} />}
+          {tab === "bucket" && <BucketTab goals={goals} setGoals={setGoals} />}
+          {tab === "resell" && (
+            <>
+              <div className="mb-6">
+                <PageTitle title="Resell" sub="Oblečení na prodej přes Vinted a Facebook." />
+              </div>
+              <window.RPResell.ResellTab client={Sync.client} user={rsUser} role={rsRole} onLogin={() => setPanel(!0)} />
+            </>
+          )}
+          {rsLoading && <p className="text-muted">Ověřuji přístup…</p>}
+          {tab === "notif" && (
+            <NotifTab
+              reminders={reminders}
+              setReminders={setReminders}
+              people={people}
+              setPeople={setPeople}
+              watchers={watchers}
+              setWatchers={setWatchers}
+              ns={ns}
+              setNs={setNs}
+              icsUrl={icsUrl}
+              setIcsUrl={setIcsUrl}
+            />
+          )}
+        </div>
+      </main>
+      {!limited && navTabs.length > 1 && (
+        <div className="dock">
+        <nav className="tabbar" aria-label="Záložky" data-refract="1.4" data-refract-blur="9" data-refract-bezel="22">
+          {barTabs.map((t) => (
+            <button key={t.id} type="button" aria-current={tab === t.id ? "page" : void 0} onClick={() => go(t.id)}>
+              <span className="tb-ico">
+                <Icon name={t.icon} size={19} />
+              </span>
+              {t.short}
+              {counts[t.id] > 0 && <span className="tb-badge">{counts[t.id]}</span>}
+            </button>
+          ))}
+          {moreTabs.length > 0 && (
+            <button type="button" aria-current={moreTabs.some((t) => t.id === tab) ? "page" : void 0} aria-expanded={more} onClick={() => setMore(!more)}>
+              <span className="tb-ico">
+                <Icon name="LayoutGrid" size={19} />
+              </span>
+              {moreTabs.find((t) => t.id === tab)?.short || "Více"}
+            </button>
+          )}
+        </nav>
+        <button type="button" className="fab" aria-label="Přidat" onClick={() => setQuick(!0)}>
+          <Icon name="Plus" size={25} />
+        </button>
+        </div>
+      )}
+      {more && (
+        <div className="scrim" onClick={() => setMore(!1)}>
+          <div className="dialog" style={{ padding: 10, marginBottom: 84 }} role="dialog" aria-label="Další záložky" onClick={(e) => e.stopPropagation()}>
+            <div className="flex flex-col">
+              {moreTabs.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={"flex items-center gap-3 rounded-2xl px-4 text-left text-[16px] font-medium " + (tab === t.id ? "bg-panel2" : "")}
+                  style={{ height: 54 }}
+                  onClick={() => {
+                    setMore(!1);
+                    go(t.id);
+                  }}
+                >
+                  <Icon name={t.icon} size={19} />
+                  {t.label}
+                  {counts[t.id] > 0 && <span className="ml-auto label tnum">{counts[t.id]}</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+      <ToastHost />
+      <ConfirmHost />
+      {quick && (
+        <QuickAdd
+          start={tab === "plan" ? "event" : "task"}
+          onClose={() => setQuick(!1)}
+          add={{
+            task: (x) => setTasks((p) => [x, ...p]),
+            test: (x) => setTests((p) => [...p, x]),
+            event: (x) => setEvents((p) => [...p, x]),
+            shop: (x) => setShop((p) => [...p, x]),
+          }}
+        />
+      )}
+      {panel && (
+        <Modal title="Účet a nastavení" onClose={() => setPanel(!1)}>
+          <AccountPanel />
+          <div className="border-t border-line pt-4">
+            <ThemePicker />
+          </div>
+          {!limited && (
+            <div className="border-t border-line pt-4">
+              <DataBackup allowImport={!0} />
+            </div>
+          )}
+        </Modal>
+      )}
+    </div>
   );
 }
 ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App, null));

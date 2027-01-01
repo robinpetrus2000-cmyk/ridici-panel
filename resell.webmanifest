@@ -5,8 +5,8 @@
   "start_url": "./resell.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f1f1ef",
-  "theme_color": "#f1f1ef",
+  "background_color": "#e6f2e2",
+  "theme_color": "#e6f2e2",
   "icons": [
     {
       "src": "icon-192.png",

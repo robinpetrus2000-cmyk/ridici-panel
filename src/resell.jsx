@@ -327,7 +327,7 @@ function Stats({ soldCount, totalProfit, inStock }) {
   return (
     <div
       className="sticky z-10 -mx-4 px-4 py-3 mb-5 sm:mx-0 sm:px-0"
-      style={{ top: `calc(env(safe-area-inset-top, 0px) + ${top}px)`, background: "var(--bg)" }}
+      style={{ top: top ? top + "px" : "env(safe-area-inset-top, 0px)" }}
     >
       <div
         className="card px-4 py-3 flex items-end justify-between gap-4"
@@ -336,19 +336,19 @@ function Stats({ soldCount, totalProfit, inStock }) {
         <div className="min-w-0">
           <div className="text-sm text-muted">{totalProfit < 0 ? "Celková ztráta" : "Celkový profit"}</div>
           <div
-            className="font-display font-bold tnum leading-none truncate"
-            style={{ fontSize: "clamp(2rem, 9vw, 3.25rem)", color: toneColor(totalProfit) }}
+            className="serif tnum leading-none truncate"
+            style={{ fontSize: "clamp(2.25rem, 9vw, 3rem)", color: toneColor(totalProfit) }}
           >
             {czkSigned(totalProfit)}
           </div>
         </div>
         <div className="flex gap-5 shrink-0 text-right">
           <div>
-            <div className="font-display text-3xl font-bold tnum leading-none">{soldCount}</div>
+            <div className="serif text-[34px] tnum leading-none">{soldCount}</div>
             <div className="text-sm text-muted">prodáno</div>
           </div>
           <div className="hidden sm:block">
-            <div className="font-display text-3xl font-bold tnum leading-none text-muted">{inStock}</div>
+            <div className="serif text-[34px] tnum leading-none text-muted">{inStock}</div>
             <div className="text-sm text-muted">skladem</div>
           </div>
         </div>
@@ -374,7 +374,7 @@ function ItemCard({ item, client, onOpen }) {
           />
         ) : (
           <div className="absolute inset-0 grid place-items-center p-3">
-            <span className="font-display text-2xl font-bold text-center break-words" style={{ color: "var(--line)" }}>
+            <span className="font-display text-2xl font-bold text-center break-words" style={{ color: "var(--faint)" }}>
               {item.brand}
             </span>
           </div>
@@ -1115,22 +1115,29 @@ function ResellTab({ client, user, role, onLogin }) {
 
       {all.length > 0 && <SalesChart items={all} />}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div className="seg" role="group" aria-label="Filtr podle stavu">
+      <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 mb-4">
+        <div className="seg seg-fill" role="group" aria-label="Filtr podle stavu">
           {FILTERS.map((x) => (
             <button key={x} type="button" aria-pressed={filter === x} onClick={() => setFilter(x)}>
-              {x === "Prodáno" ? "Prodáno tento měsíc" : x} <span className="tnum text-muted">{countFor(x)}</span>
+              {x === "Prodáno" ? (
+                <>
+                  Prodáno<span className="hidden sm:inline"> tento měsíc</span>
+                </>
+              ) : (
+                x
+              )}{" "}
+              <span className="tnum text-muted">{countFor(x)}</span>
             </button>
           ))}
         </div>
-        <button type="button" className="btn btn-primary" onClick={() => setForm({ item: null })}>
+        <button type="button" className="btn btn-primary w-full sm:w-auto" style={{ height: 44 }} onClick={() => setForm({ item: null })}>
           <Ico name="Plus" size={15} />
           Přidat kus
         </button>
       </div>
 
       {error && (
-        <p role="alert" className="text-sm mb-4" style={{ color: "var(--accent)" }}>
+        <p role="alert" className="text-sm mb-4" style={{ color: "var(--danger)" }}>
           {error}
         </p>
       )}
@@ -1204,9 +1211,7 @@ function LoginCard({ client }) {
     });
   return (
     <form onSubmit={signIn} className="card p-5 max-w-sm w-full flex flex-col gap-3 text-sm">
-      <h1 className="font-display text-2xl font-bold">
-        Resell <span className="text-accent">tracker</span>
-      </h1>
+      <h1 className="serif text-[34px] leading-none">Resell</h1>
       <Field label="E‑mail">
         <input className="field" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
       </Field>
@@ -1251,12 +1256,13 @@ function StandaloneApp() {
       </main>
     );
   return (
-    <main className="gutter" style={{ paddingBlock: "16px 64px" }}>
+    <main className="gutter" style={{ paddingBlock: "calc(16px + env(safe-area-inset-top, 0px)) 64px", background: "var(--bg)", minHeight: "100dvh" }}>
       <div className="max-w-6xl mx-auto">
         <div className="flex items-center justify-between gap-3 mb-1">
-          <h1 className="font-display text-2xl font-bold">
-            Resell <span className="text-accent">tracker</span>
-          </h1>
+          <div className="mark" style={{ padding: 0 }}>
+            <span className="mark-glyph" aria-hidden="true">R</span>
+            <h1 className="mark-name" style={{ fontSize: 17 }}>Resell</h1>
+          </div>
           <button type="button" className="btn" onClick={() => client.auth.signOut()}>
             <Ico name="LogOut" size={14} />
             Odhlásit

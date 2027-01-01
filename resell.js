@@ -267,7 +267,7 @@
       "div",
       {
         className: "sticky z-10 -mx-4 px-4 py-3 mb-5 sm:mx-0 sm:px-0",
-        style: { top: top ? top + "px" : "env(safe-area-inset-top, 0px)", background: "var(--bg)" }
+        style: { top: top ? top + "px" : "env(safe-area-inset-top, 0px)" }
       },
       /* @__PURE__ */ React.createElement(
         "div",
@@ -300,7 +300,7 @@
         className: "absolute inset-0 w-full h-full object-cover",
         style: sold ? { filter: "grayscale(1)", opacity: 0.55 } : void 0
       }
-    ) : /* @__PURE__ */ React.createElement("div", { className: "absolute inset-0 grid place-items-center p-3" }, /* @__PURE__ */ React.createElement("span", { className: "font-display text-2xl font-bold text-center break-words", style: { color: "var(--line)" } }, item.brand)), /* @__PURE__ */ React.createElement("span", { className: STATUS_CHIP[item.status] + " absolute left-2 bottom-2", style: { background: sold ? void 0 : "var(--bg)" } }, item.status), item.size && /* @__PURE__ */ React.createElement("span", { className: "chip absolute right-2 top-2", style: { background: "var(--bg)", color: "var(--fg)" } }, item.size)), /* @__PURE__ */ React.createElement("div", { className: "p-3 flex flex-col gap-0.5 min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "font-semibold truncate" }, item.brand), item.name && /* @__PURE__ */ React.createElement("div", { className: "text-sm text-muted truncate" }, item.name), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap items-baseline justify-between gap-x-2 mt-1 text-sm tnum" }, /* @__PURE__ */ React.createElement("span", { className: "text-muted" }, czk(num(item.purchase_price) || 0), item.sale_price != null && ` → ${czk(num(item.sale_price))}`), (sold || item.sale_price != null) && /* @__PURE__ */ React.createElement("span", { className: "font-semibold", style: { color: toneColor(profit) } }, czkSigned(profit)))));
+    ) : /* @__PURE__ */ React.createElement("div", { className: "absolute inset-0 grid place-items-center p-3" }, /* @__PURE__ */ React.createElement("span", { className: "font-display text-2xl font-bold text-center break-words", style: { color: "var(--faint)" } }, item.brand)), /* @__PURE__ */ React.createElement("span", { className: STATUS_CHIP[item.status] + " absolute left-2 bottom-2", style: { background: sold ? void 0 : "var(--bg)" } }, item.status), item.size && /* @__PURE__ */ React.createElement("span", { className: "chip absolute right-2 top-2", style: { background: "var(--bg)", color: "var(--fg)" } }, item.size)), /* @__PURE__ */ React.createElement("div", { className: "p-3 flex flex-col gap-0.5 min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "font-semibold truncate" }, item.brand), item.name && /* @__PURE__ */ React.createElement("div", { className: "text-sm text-muted truncate" }, item.name), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap items-baseline justify-between gap-x-2 mt-1 text-sm tnum" }, /* @__PURE__ */ React.createElement("span", { className: "text-muted" }, czk(num(item.purchase_price) || 0), item.sale_price != null && ` → ${czk(num(item.sale_price))}`), (sold || item.sale_price != null) && /* @__PURE__ */ React.createElement("span", { className: "font-semibold", style: { color: toneColor(profit) } }, czkSigned(profit)))));
   }
   function Sheet({ title, onClose, children }) {
     useEffect(() => {
