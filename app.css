@@ -478,13 +478,15 @@ html { overscroll-behavior-y: none; }
   .check { width: 27px; height: 27px; } .tgl { width: 52px; height: 32px; } .tgl > span { width: 26px; height: 26px; } .tgl.on > span { transform: translateX(20px); }
 }
 
-/* ---------- pozadí až pod Dynamic Island ---------- */
-/* iOS tu kreslí hodiny a baterii bíle, proto lesní stín, který se směrem dolů rozplyne. Mimo iPhone a iPad je výška 0. */
-:root { --stav: 24, 92, 56; --stav-a: .7; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --stav: 6, 16, 10; --stav-a: .45; } }
-:root[data-theme="dark"] { --stav: 6, 16, 10; --stav-a: .45; }
-body::before {
-  content: ""; position: fixed; z-index: 19; top: 0; left: 0; right: 0; height: calc(env(safe-area-inset-top, 0px) * 1.32); pointer-events: none;
-  background: linear-gradient(180deg, rgba(var(--stav), var(--stav-a)) 0, rgba(var(--stav), calc(var(--stav-a) * .94)) 48%, rgba(var(--stav), calc(var(--stav-a) * .55)) 72%, rgba(var(--stav), calc(var(--stav-a) * .16)) 90%, rgba(var(--stav), 0) 100%);
+/* ---------- horní okraj na iPhonu ---------- */
+/* Pruh s hodinami barví iOS sám na --frame a neumí do něj pustit obrázek. Pozadí se proto do téhle barvy nahoře plynule rozplyne
+   a není vidět, kde pruh končí. (black-translucent nepoužívat: iOS 26 pak rozmazává horní řádek appky.) */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) and (max-width: 1023px) {
+    #root::before {
+      content: ""; position: fixed; z-index: -1; top: 0; left: 0; right: 0; height: 190px; pointer-events: none;
+      background: linear-gradient(180deg, var(--frame) 0, color-mix(in srgb, var(--frame) 92%, transparent) 14%, color-mix(in srgb, var(--frame) 70%, transparent) 34%, color-mix(in srgb, var(--frame) 38%, transparent) 58%, color-mix(in srgb, var(--frame) 12%, transparent) 82%, transparent 100%);
+    }
+    .topbar::before { background: linear-gradient(180deg, var(--frame) 0, color-mix(in srgb, var(--frame) 60%, transparent) 45%, transparent 100%); }
+  }
 }
-.sheet { min-height: calc(100dvh - 52px - env(safe-area-inset-top, 0px)); }
